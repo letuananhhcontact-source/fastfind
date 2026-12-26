@@ -126,7 +126,11 @@ Một số loại như HEIC, phim hay file nén còn tuỳ vào bộ giải mã 
 
 ## Cài đặt
 
-Cần Windows 11, [Rust](https://rustup.rs) và bộ công cụ biên dịch C++ của Visual Studio kèm Windows SDK. WebView2 đã có sẵn trong Windows 11.
+**Tải về dùng ngay:** lấy `FastFind.exe` ở trang [Releases](https://github.com/letuananhhcontact-source/fastfind/releases/latest), đặt vào một thư mục riêng rồi mở. App lưu chỉ mục và cài đặt ngay bên cạnh file chạy. Lần đầu mở, app cần một lúc để quét các ổ.
+
+File chưa có chữ ký số nên Windows có thể hiện cảnh báo SmartScreen ở lần mở đầu.
+
+**Tự biên dịch:** cần Windows 11, [Rust](https://rustup.rs) và bộ công cụ biên dịch C++ của Visual Studio kèm Windows SDK. WebView2 đã có sẵn trong Windows 11.
 
 ```powershell
 git clone https://github.com/letuananhhcontact-source/fastfind.git
@@ -134,7 +138,7 @@ cd fastfind
 cargo build --release --bin FastFind
 ```
 
-File chạy nằm ở `target\release\FastFind.exe`. Hãy chép nó vào một thư mục riêng, vì app lưu chỉ mục và cài đặt ngay bên cạnh. Lần đầu mở, app cần một lúc để quét các ổ.
+File chạy nằm ở `target\release\FastFind.exe`.
 
 - **Xem EPS trọn vẹn:** cài Ghostscript hoặc PDF24 (có kèm Ghostscript). Không có thì app hiện ảnh nhỏ lưu trong file, nếu file có.
 - **Thêm thư mục mạng chưa gắn thành ổ:** thêm dòng `them=\\may-chu\thu-muc` vào `FastFind.ini` cạnh file chạy, rồi mở lại app.
@@ -164,3 +168,7 @@ cargo build --profile fast --bin FastFind # biên dịch nhanh khi đang sửa
 ## Tác giả
 
 LE TUAN ANH ([@letuananhhcontact-source](https://github.com/letuananhhcontact-source)). Gặp lỗi hoặc muốn góp ý, bạn mở một mục ở [Issues](https://github.com/letuananhhcontact-source/fastfind/issues).
+
+## Giấy phép
+
+Phát hành theo [giấy phép MIT](LICENSE).

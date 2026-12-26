@@ -6,6 +6,7 @@ authors = ["LE TUAN ANH"]
 description = "Tìm file tức thì trên mọi ổ đĩa, xem trước cả PSD, Illustrator và EPS. Dành cho Windows 11."
 repository = "https://github.com/letuananhhcontact-source/fastfind"
 readme = "README.md"
+license = "MIT"
 keywords = ["file-search", "preview", "windows", "psd", "vietnamese"]
 publish = false
 
