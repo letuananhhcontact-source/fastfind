@@ -1,0 +1,43 @@
+[package]
+name = "fastfind"
+version = "0.1.0"
+edition = "2024"
+authors = ["LE TUAN ANH"]
+description = "Tìm file tức thì trên mọi ổ đĩa, xem trước cả PSD, Illustrator và EPS. Dành cho Windows 11."
+repository = "https://github.com/letuananhhcontact-source/fastfind"
+readme = "README.md"
+keywords = ["file-search", "preview", "windows", "psd", "vietnamese"]
+publish = false
+
+[[bin]]
+name = "FastFind"
+path = "src/gui.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[dependencies]
+calamine = "0.41.0"
+cfb = "0.17"
+flate2 = "1.1"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+memchr = "2.8.4"
+quick-xml = "0.43.0"
+raw-window-handle = "0.6.2"
+rayon = "1.12.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+unicode-normalization = "0.1.26"
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Data_Pdf", "Storage_Streams", "Foundation", "Graphics_Imaging", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Ole", "Win32_System_SystemServices", "Win32_System_Variant", "Win32_System_WinRT", "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101.0", default-features = false, features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_Security", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_HiDpi", "Win32_Graphics_Dwm", "Win32_System_Com", "Win32_System_Time", "Win32_Globalization"] }
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+
+# Biên dịch nhanh khi đang phát triển: cargo build --profile fast
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>FastFind</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="asleep">
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <filter id="solid" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="12"/></feComponentTransfer></filter>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.700" cy="8.700" r="5.400"/><path d="m12.800 12.800 4 4"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 20 20"><path d="M4.400 12a6 6 0 1 0 .9-5.200L4 8.200M4 4.200v4h4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="m5.500 5.500 9 9m0-9-9 9"/></symbol>
+  <symbol id="i-details" viewBox="0 0 20 20"><path d="M3.500 5.500h13M3.500 10h13M3.500 14.500h13"/></symbol>
+  <symbol id="i-small" viewBox="0 0 20 20"><path d="M3.500 5.500h.01M3.500 10h.01M3.500 14.500h.01M12 5.500h.01M12 10h.01M12 14.500h.01" stroke-width="2.600"/><path d="M6.500 5.500h2M6.500 10h2M6.500 14.500h2M15 5.500h1.500M15 10h1.500M15 14.500h1.500"/></symbol>
+  <symbol id="i-medium" viewBox="0 0 20 20"><rect x="3" y="3" width="5.800" height="5.800" rx="1.600"/><rect x="11.200" y="3" width="5.800" height="5.800" rx="1.600"/><rect x="3" y="11.200" width="5.800" height="5.800" rx="1.600"/><rect x="11.200" y="11.200" width="5.800" height="5.800" rx="1.600"/></symbol>
+  <symbol id="i-large" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="3.200"/><path d="m3.500 13.500 3.600-3.600 3.600 3.600 2.200-2.200 3.600 3.300"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 20 20"><path d="M6 4v12m0 0-2.700-2.700M6 16l2.700-2.700M14 16V4m0 0-2.700 2.700M14 4l2.700 2.700"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 20 20"><path d="M3.500 6h13M6 10h8M8.500 14h3"/></symbol>
+  <symbol id="i-pane" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.600"/><path d="M11.500 4v12"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.400"/></symbol>
+  <symbol id="i-min" viewBox="0 0 20 20"><path d="M5.500 10h9"/></symbol>
+  <symbol id="i-max" viewBox="0 0 20 20"><rect x="5.500" y="5.500" width="9" height="9" rx="1.800"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 20 20"><rect x="5" y="7" width="8" height="8" rx="1.600"/><path d="M7.500 5h5.200A2.300 2.300 0 0 1 15 7.300v5.200"/></symbol>
+  <symbol id="i-open" viewBox="0 0 20 20"><path d="M11 4h5v5M16 4l-7.500 7.500M8 5H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path d="M3 6.500A1.500 1.500 0 0 1 4.500 5h3.200l1.800 2h6A1.500 1.500 0 0 1 17 8.500v5A1.500 1.500 0 0 1 15.500 15h-11A1.500 1.500 0 0 1 3 13.500z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.500" height="9.500" rx="2"/><path d="M13 4.800A1.800 1.800 0 0 0 11.500 3.500h-6a2 2 0 0 0-2 2v6A1.800 1.800 0 0 0 4.800 13"/></symbol>
+  <symbol id="i-full" viewBox="0 0 20 20"><path d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8m4 0h2.500A1.500 1.500 0 0 1 16 5.500V8m0 4v2.500a1.500 1.500 0 0 1-1.500 1.500H12m-4 0H5.500A1.500 1.500 0 0 1 4 14.500V12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.500v11M4.500 10h11"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4.500 10h11"/></symbol>
+  <symbol id="i-whole" viewBox="0 0 20 20"><rect x="3" y="4.500" width="14" height="11" rx="2.400"/><rect x="6.300" y="7.500" width="7.400" height="5" rx="1"/></symbol>
+  <symbol id="i-across" viewBox="0 0 20 20"><path d="M3 4.500v11M17 4.500v11M6 10h8M8.200 7.800 6 10l2.200 2.200M11.800 7.800 14 10l-2.200 2.200"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.500 10.500 3.600 3.600 7.400-8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="m5.500 8 4.500 4.500L14.500 8"/></symbol>
+</svg>
+
+<div id="tide" aria-hidden="true"><i></i><i></i></div>
+<div id="grip-top"></div>
+
+<div id="app">
+  <header id="bar">
+    <img id="logo" src="/logo.svg" alt="" draggable="false">
+    <label id="field" class="glass">
+      <svg class="i"><use href="#i-search"/></svg>
+      <span id="scope" hidden></span>
+      <input id="q" type="text" placeholder="Tìm theo tên file hoặc thư mục" spellcheck="false" autocomplete="off" aria-label="Ô tìm kiếm">
+      <button id="clear" class="ghost" title="Xoá chữ đã gõ (Esc)" hidden><svg class="i"><use href="#i-x"/></svg></button>
+    </label>
+    <div id="views" class="seg glass" role="radiogroup" aria-label="Kiểu xem">
+      <button data-v="details" title="Chi tiết"><svg class="i"><use href="#i-details"/></svg></button>
+      <button data-v="small" title="Biểu tượng nhỏ"><svg class="i"><use href="#i-small"/></svg></button>
+      <button data-v="medium" title="Biểu tượng vừa"><svg class="i"><use href="#i-medium"/></svg></button>
+      <button data-v="large" title="Biểu tượng lớn"><svg class="i"><use href="#i-large"/></svg></button>
+    </div>
+    <button id="sort" class="pill glass" title="Sắp xếp"><svg class="i"><use href="#i-sort"/></svg><span></span></button>
+    <button id="filter" class="pill glass" title="Lọc kết quả"><svg class="i"><use href="#i-filter"/></svg><span>Lọc</span></button>
+    <button id="toggle" class="pill round glass" title="Bật hoặc tắt khung xem trước (Ctrl+P)"><svg class="i"><use href="#i-pane"/></svg></button>
+    <button id="more" class="pill round glass" title="Tuỳ chọn"><svg class="i"><use href="#i-more"/></svg></button>
+    <div id="caption">
+      <button data-op="min" title="Thu nhỏ"><svg class="i"><use href="#i-min"/></svg></button>
+      <button data-op="max" title="Phóng to"><svg class="i"><use href="#i-max"/></svg></button>
+      <button data-op="close" title="Đóng (vẫn chạy ngầm)"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav id="kinds" aria-label="Loại file"><div class="seg wide" role="radiogroup"></div><div id="chosen"></div><output id="count" aria-live="polite"></output></nav>
+
+  <main id="body">
+    <section id="list" aria-label="Kết quả">
+      <div id="head"></div>
+      <div id="view" tabindex="0" role="listbox" aria-multiselectable="true">
+        <div id="items"></div>
+        <div id="scroll"><i></i></div>
+        <div id="empty" hidden></div>
+      </div>
+    </section>
+    <div id="split" title="Kéo để đổi độ rộng"></div>
+    <aside id="pane" class="glass deep" aria-label="Xem trước"></aside>
+  </main>
+
+  <footer id="drives"></footer>
+</div>
+<div id="veil"></div>
+<div id="float"></div>
+<div id="tip" role="tooltip"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

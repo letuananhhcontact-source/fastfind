@@ -1,0 +1,11 @@
+# Kết quả biên dịch
+/target/
+*.exe
+*.pdb
+
+# Dữ liệu riêng của từng máy: chỉ mục chứa tên mọi file trên máy, không bao giờ đưa lên
+*.index
+*.ini
+*.zip
+*.log
+*.tmp
