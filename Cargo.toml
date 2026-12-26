@@ -1,9 +1,9 @@
 [package]
 name = "fastfind"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["LE TUAN ANH"]
-description = "Tìm file tức thì trên mọi ổ đĩa, xem trước cả PSD, Illustrator và EPS. Dành cho Windows 11."
+description = "Find and preview PSD, AI and EPS files instantly, without opening Adobe. A file search app for Windows 11."
 repository = "https://github.com/letuananhhcontact-source/fastfind"
 readme = "README.md"
 license = "MIT"

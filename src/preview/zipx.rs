@@ -1,4 +1,5 @@
 //! Mở file Office/ZIP và lấy từng phần bên trong.
+use crate::lang::tr;
 use std::fs::File;
 use std::io::{BufReader, Read};
 use zip::ZipArchive;
@@ -7,7 +8,7 @@ pub type Zip = ZipArchive<BufReader<File>>;
 
 pub fn open(path: &str) -> Result<Zip, String> {
     let f = File::open(path).map_err(|e| super::io_message(&e))?;
-    ZipArchive::new(BufReader::with_capacity(1 << 16, f)).map_err(|_| "File bị hỏng, chưa tải xong, hoặc không đúng loại như phần đuôi ghi.".to_string())
+    ZipArchive::new(BufReader::with_capacity(1 << 16, f)).map_err(|_| tr("File bị hỏng, chưa tải xong, hoặc không đúng loại như phần đuôi ghi.", "The file is damaged, not fully downloaded, or not the type its extension says.").to_string())
 }
 
 /// Đọc trọn một phần, từ chối phần lớn bất thường (chống "bom nén").

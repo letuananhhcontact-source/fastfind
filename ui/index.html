@@ -44,30 +44,30 @@
     <label id="field" class="glass">
       <svg class="i"><use href="#i-search"/></svg>
       <span id="scope" hidden></span>
-      <input id="q" type="text" placeholder="Tìm theo tên file hoặc thư mục" spellcheck="false" autocomplete="off" aria-label="Ô tìm kiếm">
-      <button id="clear" class="ghost" title="Xoá chữ đã gõ (Esc)" hidden><svg class="i"><use href="#i-x"/></svg></button>
+      <input id="q" type="text" placeholder="Tìm theo tên file hoặc thư mục | Search files and folders by name" spellcheck="false" autocomplete="off" aria-label="Ô tìm kiếm | Search box">
+      <button id="clear" class="ghost" title="Xoá chữ đã gõ (Esc) | Clear text (Esc)" hidden><svg class="i"><use href="#i-x"/></svg></button>
     </label>
-    <div id="views" class="seg glass" role="radiogroup" aria-label="Kiểu xem">
-      <button data-v="details" title="Chi tiết"><svg class="i"><use href="#i-details"/></svg></button>
-      <button data-v="small" title="Biểu tượng nhỏ"><svg class="i"><use href="#i-small"/></svg></button>
-      <button data-v="medium" title="Biểu tượng vừa"><svg class="i"><use href="#i-medium"/></svg></button>
-      <button data-v="large" title="Biểu tượng lớn"><svg class="i"><use href="#i-large"/></svg></button>
+    <div id="views" class="seg glass" role="radiogroup" aria-label="Kiểu xem | View">
+      <button data-v="details" title="Chi tiết | Details"><svg class="i"><use href="#i-details"/></svg></button>
+      <button data-v="small" title="Biểu tượng nhỏ | Small icons"><svg class="i"><use href="#i-small"/></svg></button>
+      <button data-v="medium" title="Biểu tượng vừa | Medium icons"><svg class="i"><use href="#i-medium"/></svg></button>
+      <button data-v="large" title="Biểu tượng lớn | Large icons"><svg class="i"><use href="#i-large"/></svg></button>
     </div>
-    <button id="sort" class="pill glass" title="Sắp xếp"><svg class="i"><use href="#i-sort"/></svg><span></span></button>
-    <button id="filter" class="pill glass" title="Lọc kết quả"><svg class="i"><use href="#i-filter"/></svg><span>Lọc</span></button>
-    <button id="toggle" class="pill round glass" title="Bật hoặc tắt khung xem trước (Ctrl+P)"><svg class="i"><use href="#i-pane"/></svg></button>
-    <button id="more" class="pill round glass" title="Tuỳ chọn"><svg class="i"><use href="#i-more"/></svg></button>
+    <button id="sort" class="pill glass" title="Sắp xếp | Sort"><svg class="i"><use href="#i-sort"/></svg><span></span></button>
+    <button id="filter" class="pill glass" title="Lọc kết quả | Filter results"><svg class="i"><use href="#i-filter"/></svg><span></span></button>
+    <button id="toggle" class="pill round glass" title="Bật hoặc tắt khung xem trước (Ctrl+P) | Show or hide the preview (Ctrl+P)"><svg class="i"><use href="#i-pane"/></svg></button>
+    <button id="more" class="pill round glass" title="Tuỳ chọn | Options"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="caption">
-      <button data-op="min" title="Thu nhỏ"><svg class="i"><use href="#i-min"/></svg></button>
-      <button data-op="max" title="Phóng to"><svg class="i"><use href="#i-max"/></svg></button>
-      <button data-op="close" title="Đóng (vẫn chạy ngầm)"><svg class="i"><use href="#i-x"/></svg></button>
+      <button data-op="min" title="Thu nhỏ | Minimize"><svg class="i"><use href="#i-min"/></svg></button>
+      <button data-op="max" title="Phóng to | Maximize"><svg class="i"><use href="#i-max"/></svg></button>
+      <button data-op="close" title="Đóng (vẫn chạy ngầm) | Close (keeps running in the background)"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
   </header>
 
-  <nav id="kinds" aria-label="Loại file"><div class="seg wide" role="radiogroup"></div><div id="chosen"></div><output id="count" aria-live="polite"></output></nav>
+  <nav id="kinds" aria-label="Loại file | File type"><div class="seg wide" role="radiogroup"></div><div id="chosen"></div><output id="count" aria-live="polite"></output></nav>
 
   <main id="body">
-    <section id="list" aria-label="Kết quả">
+    <section id="list" aria-label="Kết quả | Results">
       <div id="head"></div>
       <div id="view" tabindex="0" role="listbox" aria-multiselectable="true">
         <div id="items"></div>
@@ -75,8 +75,8 @@
         <div id="empty" hidden></div>
       </div>
     </section>
-    <div id="split" title="Kéo để đổi độ rộng"></div>
-    <aside id="pane" class="glass deep" aria-label="Xem trước"></aside>
+    <div id="split" title="Kéo để đổi độ rộng | Drag to resize"></div>
+    <aside id="pane" class="glass deep" aria-label="Xem trước | Preview"></aside>
   </main>
 
   <footer id="drives"></footer>

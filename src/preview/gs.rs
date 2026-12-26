@@ -1,6 +1,7 @@
 //! EPS và PostScript: nhờ Ghostscript có sẵn trên máy (đi kèm PDF24, hoặc cài riêng) đổi sang PDF.
 //! PDF vẫn là nét vector nên phóng to bao nhiêu cũng sắc. Bản đã đổi được giữ lại trong thư mục
 //! tạm để lần sau mở ngay.
+use crate::lang::tr;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -100,7 +101,7 @@ pub fn to_pdf(path: &str, started: impl FnOnce(Arc<Mutex<Child>>)) -> Result<Str
         let _ = f.set_modified(SystemTime::now());
         return Ok(ready(&out));
     }
-    let gs = program().ok_or("Muốn xem trọn file EPS, máy cần có Ghostscript hoặc PDF24 Creator.")?;
+    let gs = program().ok_or(tr("Muốn xem trọn file EPS, máy cần có Ghostscript hoặc PDF24 Creator.", "To see the whole EPS file, install Ghostscript or PDF24 Creator."))?;
     std::fs::create_dir_all(&dir).map_err(|e| super::io_message(&e))?;
     tidy(&dir);
     let part = dir.join(format!("{:016x}-{}.part", h.finish(), std::process::id()));
@@ -120,7 +121,7 @@ pub fn to_pdf(path: &str, started: impl FnOnce(Arc<Mutex<Child>>)) -> Result<Str
         // Không hiện cửa sổ, nhường CPU cho việc người dùng đang làm.
         .creation_flags(0x0800_0000 | 0x4000)
         .spawn()
-        .map_err(|e| format!("Không chạy được Ghostscript ({e})"))?;
+        .map_err(|e| format!("{} ({e})", tr("Không chạy được Ghostscript", "Could not run Ghostscript")))?;
     let child = Arc::new(Mutex::new(child));
     started(child.clone());
     let t = Instant::now();
@@ -142,7 +143,7 @@ pub fn to_pdf(path: &str, started: impl FnOnce(Arc<Mutex<Child>>)) -> Result<Str
         return Ok(ready(&out));
     }
     let _ = std::fs::remove_file(&part);
-    Err(if t.elapsed() >= PATIENCE { "File này quá nặng để xem trước." } else { "Không giải mã được file này." }.into())
+    Err(if t.elapsed() >= PATIENCE { tr("File này quá nặng để xem trước.", "This file is too heavy to preview.") } else { tr("Không giải mã được file này.", "Could not decode this file.") }.into())
 }
 
 #[cfg(test)]

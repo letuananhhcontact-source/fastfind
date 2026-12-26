@@ -85,7 +85,9 @@ impl Engine {
     }
 
     /// Mở chỉ mục đã lưu (nếu có) và bắt đầu theo dõi mọi ổ.
-    pub fn start(index_file: Option<PathBuf>, extra_roots: Vec<String>) -> Arc<Engine> {
+    /// `only`: chỉ đọc đúng thư mục này thay cho mọi ổ, dùng khi chạy thử.
+    pub fn start(index_file: Option<PathBuf>, extra_roots: Vec<String>, only: Option<String>) -> Arc<Engine> {
+        let drives = move || only.clone().map_or_else(drives, |o| vec![o]);
         let e = Self::empty(index_file.clone());
         *e.loaded.lock().unwrap() = false;
         let me = e.clone();

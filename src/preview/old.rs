@@ -1,4 +1,5 @@
 //! Định dạng Office đời cũ: .doc (chỉ chữ), .xls/.xlsb/.ods (giá trị ô).
+use crate::lang::tr;
 use super::xlsx::{Locale, format_value};
 use super::xml::esc;
 use calamine::{Data, Reader, open_workbook_auto};
@@ -6,10 +7,10 @@ use serde_json::{Value, json};
 use std::io::Read;
 
 pub fn sheet(path: &str, want: Option<usize>, loc: &Locale) -> Result<Value, String> {
-    let mut wb = open_workbook_auto(path).map_err(|_| "File có mật khẩu hoặc bị hỏng")?;
+    let mut wb = open_workbook_auto(path).map_err(|_| tr("File có mật khẩu hoặc bị hỏng", "The file is password protected or damaged"))?;
     let names = wb.sheet_names().to_vec();
     let active = want.unwrap_or(0).min(names.len().saturating_sub(1));
-    let r = wb.worksheet_range(names.get(active).ok_or("Không thấy trang tính nào")?).map_err(|_| "Không đọc được trang tính")?;
+    let r = wb.worksheet_range(names.get(active).ok_or(tr("Không thấy trang tính nào", "No sheets found"))?).map_err(|_| tr("Không đọc được trang tính", "Could not read the sheet"))?;
     let (top, left) = r.start().map_or((0, 0), |s| (s.0 as usize, s.1 as usize));
     let cols = r.width().min(80);
     let mut widths = vec![5usize; cols];
@@ -49,7 +50,7 @@ pub fn sheet(path: &str, want: Option<usize>, loc: &Locale) -> Result<Value, Str
 
 /// Chữ trong file .doc: đọc "bảng mảnh" của Word 97–2003.
 pub fn doc(path: &str) -> Result<Value, String> {
-    let text = doc_text(path).ok_or("Không đọc được file Word đời cũ này")?;
+    let text = doc_text(path).ok_or(tr("Không đọc được file Word đời cũ này", "Could not read this old Word file"))?;
     let pages: Vec<String> = text
         .split('\u{c}')
         .map(|p| {

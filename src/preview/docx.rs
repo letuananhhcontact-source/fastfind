@@ -1,4 +1,5 @@
 //! Word: dựng lại thành trang giấy HTML, giữ phông, cỡ, màu, danh sách, bảng và ảnh.
+use crate::lang::tr;
 use super::xml::{self, EMPTY, Node, css_font, esc};
 use super::zipx::{self, Zip};
 use serde_json::{Value, json};
@@ -370,7 +371,7 @@ fn load(z: &mut Zip, name: &str) -> Node {
 /// {pages: [html], width: px, cut}
 pub fn preview(path: &str) -> Result<Value, String> {
     let z = &mut zipx::open(path)?;
-    let doc = xml::parse(&zipx::text(z, "word/document.xml").ok_or("File Word này có mật khẩu hoặc bị hỏng")?);
+    let doc = xml::parse(&zipx::text(z, "word/document.xml").ok_or(tr("File Word này có mật khẩu hoặc bị hỏng", "This Word file is password protected or damaged"))?);
     let st = load(z, "word/styles.xml");
     let mut styles: HashMap<String, Node> =
         st.all("style").filter_map(|s| Some((s.any("styleId")?.to_string(), s.clone()))).collect();
@@ -395,7 +396,7 @@ pub fn preview(path: &str) -> Result<Value, String> {
         left: BLOCKS,
         fonts: (theme.major, theme.minor),
     };
-    let body = doc.get("body").ok_or("File Word không có nội dung")?;
+    let body = doc.get("body").ok_or(tr("File Word không có nội dung", "This Word file has no content"))?;
     let sect = body.get("sectPr").or_else(|| body.find("sectPr")).unwrap_or(&EMPTY);
     let twips = |n: &str, a: &str, or: f64| sect.get(n).and_then(|p| p.num(a)).unwrap_or(or).abs() / 15.;
     let (w, h) = (twips("pgSz", "w", 11906.), twips("pgSz", "h", 16838.));

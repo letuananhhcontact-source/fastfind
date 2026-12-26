@@ -1,4 +1,5 @@
 //! Những gì Windows làm sẵn: ảnh thu nhỏ, biểu tượng, giải mã ảnh, vẽ PDF, thuộc tính file.
+use crate::lang::tr;
 use super::Pixels;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::cell::RefCell;
@@ -275,7 +276,7 @@ fn pdf(path: &str) -> Res<PdfDocument> {
 pub fn pdf_pages(path: &str, limit: u32) -> Result<(u32, Vec<(f32, f32)>), String> {
     let d = pdf(path).map_err(|e| {
         // ERROR_WRONG_PASSWORD
-        if e.code().0 as u32 == 0x8007_052B { "File PDF này có mật khẩu".to_string() } else { "Không mở được file PDF này".to_string() }
+        if e.code().0 as u32 == 0x8007_052B { tr("File PDF này có mật khẩu", "This PDF is password protected").to_string() } else { tr("Không mở được file PDF này", "Could not open this PDF").to_string() }
     })?;
     let n = d.PageCount().map_err(|e| e.message())?;
     let v = (0..n.min(limit)).map(|i| d.GetPage(i).and_then(|p| p.Size()).map_or((595., 842.), |s| (s.Width, s.Height))).collect();

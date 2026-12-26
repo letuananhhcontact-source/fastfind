@@ -1,5 +1,6 @@
 //! Vẽ PDF (và EPS, sau khi Ghostscript đổi sang PDF) ở tiến trình phụ. File nặng có thể mất chục giây và Windows không cho
 //! dừng giữa chừng; ở tiến trình riêng thì chỉ cần tắt nó khi người dùng xem file khác.
+use crate::lang::{self, tr};
 use super::{gs, win};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -21,7 +22,7 @@ pub fn serve() {
                 Ok(Vec::new())
             }
             Some(i) => win::pdf_page(p, i as u32, v["w"].as_u64().unwrap_or(800) as u32, serde_json::from_value(v["r"].clone()).ok())
-                .map_err(|_| "Không vẽ được trang này".to_string()),
+                .map_err(|_| tr("Không vẽ được trang này", "Could not render this page").to_string()),
             None => win::pdf_pages(p, 400).map(|(n, s)| json!({"count": n, "pages": s}).to_string().into_bytes()),
         };
         let (ok, b) = match r {
@@ -69,7 +70,7 @@ impl Pdf {
         if slot.is_none() {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let mut c = Command::new(exe)
-                .arg("--pdf-worker")
+                .args(["--pdf-worker", if lang::en() { "--lang=en" } else { "--lang=vi" }])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -97,7 +98,7 @@ impl Pdf {
             Err(_) => {
                 // Đã bị bỏ giữa chừng, hoặc file làm hỏng bộ vẽ: lần sau mở tiến trình mới.
                 *slot = None;
-                Err("Không vẽ được file này".into())
+                Err(tr("Không vẽ được file này", "Could not render this file").into())
             }
         }
     }

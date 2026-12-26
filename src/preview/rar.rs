@@ -1,4 +1,5 @@
 //! Mục lục file RAR (cả RAR4 và RAR5), giữ đúng tên tiếng Việt.
+use crate::lang::tr;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 
@@ -35,7 +36,9 @@ pub fn list(path: &str) -> Option<Result<Vec<Item>, String>> {
     }
 }
 
-const LOCKED: &str = "File RAR này có mật khẩu";
+fn locked() -> String {
+    tr("File RAR này có mật khẩu", "This RAR file is password protected").into()
+}
 
 fn rar5(f: &mut (impl Read + Seek)) -> Result<Vec<Item>, String> {
     let mut out = Vec::new();
@@ -82,7 +85,7 @@ fn rar5(f: &mut (impl Read + Seek)) -> Result<Vec<Item>, String> {
         let Some((kind, data, item)) = step() else { break };
         out.extend(item);
         match kind {
-            4 => return Err(LOCKED.into()),
+            4 => return Err(locked()),
             5 => break,
             _ => {
                 if f.seek(SeekFrom::Current(data as i64)).is_err() {
@@ -107,7 +110,7 @@ fn rar4(f: &mut (impl Read + Seek)) -> Result<Vec<Item>, String> {
             break;
         }
         if kind == 0x73 && flags & 0x80 != 0 {
-            return Err(LOCKED.into());
+            return Err(locked());
         }
         let mut b = vec![0; size - 7];
         if f.read_exact(&mut b).is_err() {

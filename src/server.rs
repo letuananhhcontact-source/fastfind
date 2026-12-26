@@ -1,5 +1,6 @@
 //! Cầu nối giữa giao diện và phần lõi: nhận yêu cầu dạng đường dẫn, trả dữ liệu.
 //! Mọi việc chạy ở luồng nền nên giao diện không bao giờ bị đứng.
+use crate::lang::{self, tr};
 use crate::engine::{Engine, State};
 use crate::fold::fold;
 use crate::preview::{self as pv, worker::Pdf, xlsx::Locale};
@@ -228,7 +229,7 @@ impl Server {
         pool.add(Box::new(move || {
             // File hỏng làm bộ đọc vấp thì chỉ khung xem trước báo lỗi, app vẫn chạy.
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| me.answer(&req, turn)));
-            done(r.unwrap_or_else(|_| Reply { status: 422, ..Reply::new("text/plain; charset=utf-8", "Không đọc được, có thể file đã bị hỏng.".into()) }));
+            done(r.unwrap_or_else(|_| Reply { status: 422, ..Reply::new("text/plain; charset=utf-8", tr("Không đọc được, có thể file đã bị hỏng.", "Could not read this file. It may be damaged.").into()) }));
         }));
     }
 
@@ -313,13 +314,18 @@ impl Server {
             "/app.css" => ("app.css", "text/css; charset=utf-8", include_bytes!("../ui/app.css")),
             "/app.js" => ("app.js", "text/javascript; charset=utf-8", include_bytes!("../ui/app.js")),
             "/preview.js" => ("preview.js", "text/javascript; charset=utf-8", include_bytes!("../ui/preview.js")),
+            "/lang.js" => ("lang.js", "text/javascript; charset=utf-8", include_bytes!("../ui/lang.js")),
             "/water.js" => ("water.js", "text/javascript; charset=utf-8", include_bytes!("../ui/water.js")),
             "/logo.svg" => ("logo.svg", "image/svg+xml", include_bytes!("../assets/logo.svg")),
             _ => return Reply::missing(),
         };
         // Lúc phát triển: đọc giao diện từ thư mục để khỏi biên dịch lại.
         let live = self.ui.as_ref().and_then(|d| std::fs::read(d.join(name)).ok());
-        let mut r = Reply::new(mime, live.unwrap_or_else(|| built.to_vec()));
+        let mut body = live.unwrap_or_else(|| built.to_vec());
+        if name == "index.html" && lang::en() {
+            body = String::from_utf8_lossy(&body).replacen("lang=\"vi\"", "lang=\"en\"", 1).into_bytes();
+        }
+        let mut r = Reply::new(mime, body);
         r.headers.push(("Cache-Control", "no-store".into()));
         if name == "index.html" {
             // Nội dung file xem trước không bao giờ được chạy mã hay gọi ra mạng.
@@ -426,12 +432,12 @@ impl Server {
     fn folder(&self, path: &str) -> Result<Value, String> {
         let slots = self.engine.slots.read().unwrap();
         let low = path.to_lowercase();
-        let s = slots.iter().find(|s| low.starts_with(&s.root.to_lowercase())).ok_or("Thư mục này không nằm trong ổ đang theo dõi")?;
+        let s = slots.iter().find(|s| low.starts_with(&s.root.to_lowercase())).ok_or(tr("Thư mục này không nằm trong ổ đang theo dõi", "This folder is not on an indexed drive"))?;
         let vol = s.volume();
         let v = vol.read().unwrap();
         let rel = path[s.root.len().min(path.len())..].trim_matches('\\');
         let id = if rel.is_empty() { Some(0) } else { v.resolve(rel) };
-        let id = id.ok_or("Thư mục này chưa có trong chỉ mục")?;
+        let id = id.ok_or(tr("Thư mục này chưa có trong chỉ mục", "This folder is not in the index yet"))?;
         let (files, dirs, bytes) = v.totals(id);
         let mut kids: Vec<_> = v.children(id).into_iter().filter(|&k| v.entries[k as usize].attr & 2 == 0).collect();
         let n = kids.len();

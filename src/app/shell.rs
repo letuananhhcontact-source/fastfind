@@ -1,4 +1,5 @@
 //! Các thao tác với file nhờ Windows làm: kéo thả, menu của Explorer, mở, sao chép.
+use fastfind::lang::tr;
 use std::cell::RefCell;
 use fastfind::volume::wide;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -24,7 +25,14 @@ pub fn open(file: String, params: Option<String>) {
         let p = params.map(HSTRING::from).unwrap_or_default();
         let r = ShellExecuteW(None, None, &HSTRING::from(&file), &p, None, SW_SHOWNORMAL);
         if r.0 as isize <= 32 {
-            let m = format!("Không mở được:\n{file}\n\nFile có thể đã bị xoá, chuyển chỗ, hoặc ổ mạng đang mất kết nối.");
+            let m = format!(
+                "{}\n{file}\n\n{}",
+                tr("Không mở được:", "Could not open:"),
+                tr(
+                    "File có thể đã bị xoá, chuyển chỗ, hoặc ổ mạng đang mất kết nối.",
+                    "The file may have been deleted or moved, or the network drive is offline."
+                )
+            );
             MessageBoxW(None, &HSTRING::from(m), &HSTRING::from("FastFind"), MB_ICONWARNING | MB_SETFOREGROUND);
         }
     });

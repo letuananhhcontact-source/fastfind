@@ -1,4 +1,5 @@
 //! Danh sách file bên trong ZIP, RAR, 7z...
+use crate::lang::tr;
 use super::zipx;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
@@ -78,7 +79,7 @@ fn list_tar(path: &str) -> Result<Value, String> {
     let _ = p.kill();
     let _ = p.wait();
     if items.is_empty() {
-        return Err("Không đọc được mục lục (có thể file nén có mật khẩu)".into());
+        return Err(tr("Không đọc được mục lục (có thể file nén có mật khẩu)", "Could not read the contents (the archive may be password protected)").into());
     }
     Ok(json!({"items": items, "count": files, "size": total, "cut": cut}))
 }

@@ -1,6 +1,7 @@
 // Khung xem trước: mỗi loại file một cách hiện, chuyển cảnh loang ra như giọt nước.
 import { $, $$, el, icon, calm, animate, segment, tint, colorsOf, seeThrough } from '/water.js';
-import { api, url, num, bytes, clock, dmy, extOf, typeOf, named, parentOf, act, ipc, note, scopeTo, getPref } from '/app.js';
+import { api, url, num, bytes, clock, dmy, extOf, typeOf, named, parentOf, act, ipc, note, scopeTo, getPref, LANG } from '/app.js';
+import { L, en } from '/lang.js';
 
 let pane, face, cur = null, shownAt = 0, wide = false, late;
 const dpr = () => Math.max(1, devicePixelRatio);
@@ -14,7 +15,7 @@ export const zoomKey = k => face?.zoomKey?.(k);
 export const pan = (dx, dy) => face?.pan?.(dx, dy);
 
 function blank() {
-  swap(el('div', { class: 'face hollow' }, el('p', {}, 'Rê chuột hoặc chọn một file để xem nội dung ở đây.')), null, true);
+  swap(el('div', { class: 'face hollow' }, el('p', {}, L('Rê chuột hoặc chọn một file để xem nội dung ở đây.', 'Hover over or select a file to see what is inside.'))), null, true);
 }
 
 /** Thay mặt kính: mặt mới loang ra từ dòng vừa chọn, mặt cũ nằm dưới tới khi bị phủ kín. */
@@ -67,7 +68,7 @@ async function fillFace(f, row) {
   const wait = setTimeout(() => {
     if (!live(f)) return;
     stage.classList.add('slow');
-    stage.append(el('p', { class: 'wait glass deep' }, row.size > 2e7 ? `Đang mở file nặng ${bytes(row.size)}` : 'Đang mở file'));
+    stage.append(el('p', { class: 'wait glass deep' }, L('Đang mở file', 'Opening file') + (row.size > 2e7 ? L(' nặng ', ', ') + bytes(row.size) : '')));
   }, 1600);
   tint(BYTYPE[extOf(row)] || null);
   let base = poster(f, row), info;
@@ -88,7 +89,7 @@ async function fillFace(f, row) {
   try {
     await (VIEW[info.kind] || VIEW.none)(f, row, info, base);
   } catch (e) {
-    if (live(f)) plate(f, row, e.message || 'Không đọc được file này');
+    if (live(f)) plate(f, row, e.message || L('Không đọc được file này', 'Could not read this file'));
   }
   clearTimeout(slow);
   clearTimeout(wait);
@@ -133,35 +134,36 @@ function plate(f, row, text) {
 }
 
 // ---------- Thông tin file ----------
-const DAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+const DAYS = en ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+const past = (n, vi, unit) => L(`${n.toLocaleString(LANG)} ${vi} trước`, `${n.toLocaleString(LANG)} ${unit}${n === 1 ? '' : 's'} ago`);
 function ago(s) {
   const d = Date.now() / 1000 - s;
   if (d < 0) return '';
-  if (d < 90) return 'vừa xong';
-  if (d < 3600) return Math.round(d / 60) + ' phút trước';
-  if (d < 86400) return Math.round(d / 3600) + ' giờ trước';
-  if (d < 86400 * 30) return Math.round(d / 86400) + ' ngày trước';
-  if (d < 86400 * 365) return Math.round(d / 86400 / 30.4) + ' tháng trước';
-  return Math.floor(d / 86400 / 365.25 * 10 + .5) / 10 + ' năm trước'.replace('.', ',');
+  if (d < 90) return L('vừa xong', 'just now');
+  if (d < 3600) return L(`${Math.round(d / 60)} phút trước`, `${Math.round(d / 60)} min ago`);
+  if (d < 86400) return past(Math.round(d / 3600), 'giờ', 'hour');
+  if (d < 86400 * 30) return past(Math.round(d / 86400), 'ngày', 'day');
+  if (d < 86400 * 365) return past(Math.round(d / 86400 / 30.4), 'tháng', 'month');
+  return past(Math.floor(d / 86400 / 365.25 * 10 + .5) / 10, 'năm', 'year');
 }
 function stamp(s) {
-  if (!s || s <= 0) return ['Không rõ', ''];
+  if (!s || s <= 0) return [L('Không rõ', 'Unknown'), ''];
   const d = new Date(s * 1000);
-  return [`${dmy(d)} ${clock(d)}`, `${DAYS[d.getDay()]}, ${ago(s).replace('.', ',')}`];
+  return [`${dmy(d)} ${clock(d)}`, `${DAYS[d.getDay()]}, ${ago(s)}`];
 }
 const VIDEO = /^(mp4|mov|mkv|avi|wmv|webm|m4v|flv|3gp|mts)$/;
 /** Tên loại dễ hiểu; loại lạ thì dùng tên Windows đang ghi. */
 function kindOf(row, info) {
   const x = extOf(row), n = typeOf(row);
   if (row.dir) return n;
-  if (PHOTO.test(x)) return 'Ảnh ' + n;
-  if (/^(zip|rar|7z|tar|gz|cab|iso)$/.test(x)) return 'File nén';
-  if (x === 'lnk') return 'Lối tắt';
-  if (VIDEO.test(x)) return 'Video ' + n;
+  if (PHOTO.test(x)) return L('Ảnh ' + n, n + ' image');
+  if (/^(zip|rar|7z|tar|gz|cab|iso)$/.test(x)) return L('File nén', 'Archive');
+  if (x === 'lnk') return L('Lối tắt', 'Shortcut');
+  if (VIDEO.test(x)) return L('Video ' + n, n + ' video');
   return !named(x) && info?.type && !/^\S+ file$/i.test(info.type) ? info.type : n;
 }
 const TOOLMADE = /^(openpyxl|python-docx|python-pptx|Steve Canny|Apache POI|Un-named)$/i;
-const say = v => v.replace(/ frames\/second$/, ' hình/giây').replace(/ sec\.$/, ' giây').replace(/^(\d+)\.\d\d hình/, '$1 hình').replace(/(\d)([kM]bps)$/, '$1 $2').replace(/^ISO-/, '')
+const say = v => v.replace(/ frames\/second$/, L(' hình/giây', ' fps')).replace(/ sec\.$/, L(' giây', ' s')).replace(/^(\d+)\.\d\d (hình|fps)/, '$1 $2').replace(/(\d)([kM]bps)$/, '$1 $2').replace(/^ISO-/, '')
   .replace(/ (\d+):(\d\d) (AM|PM)$/, (_, h, m, p) => ` ${String(h % 12 + (p === 'PM' ? 12 : 0)).padStart(2, '0')}:${m}`);
 const PHOTO = /^(jpe?g|jfif|png|gif|webp|hei[cf]|avif|bmp|tiff?|svg)$/;
 const cell = (label, [v, sub]) => el('div', { class: 'cell' }, el('dt', {}, label), el('dd', {}, v, sub ? el('small', {}, sub) : null));
@@ -170,25 +172,25 @@ function facts(row, f) {
   const box = el('div', { class: 'facts' });
   const parts = row.path.split('\\').filter(Boolean);
   const unc = row.path.startsWith('\\\\');
-  const crumbs = el('nav', { class: 'crumbs', 'aria-label': 'Vị trí' });
+  const crumbs = el('nav', { class: 'crumbs', 'aria-label': L('Vị trí', 'Location') });
   parts.slice(0, -1).forEach((p, i) => {
     const full = (unc ? '\\\\' : '') + parts.slice(0, i + 1).join('\\') + (i === 0 && !unc ? '\\' : '');
-    crumbs.append(el('button', { 'data-tip': 'Mở ' + full, onclick: () => act('open', [full]) }, p));
+    crumbs.append(el('button', { 'data-tip': L('Mở ', 'Open ') + full, onclick: () => act('open', [full]) }, p));
   });
-  const size = v => cell('Dung lượng', v);
+  const size = v => cell(L('Dung lượng', 'Size'), v);
   const grid = el('dl', { class: 'grid' },
-    row.dir ? size(['Đang tính', '']) : size([bytes(row.size), row.size >= 1000 ? num(row.size) + ' byte' : '']),
-    cell('Loại', [kindOf(row), extOf(row) ? 'Đuôi .' + extOf(row) : '']),
-    cell('Tạo lúc', stamp(row.ctime)),
-    cell('Sửa lần cuối', stamp(row.mtime)));
+    row.dir ? size([L('Đang tính', 'Calculating'), '']) : size([bytes(row.size), row.size >= 1000 ? num(row.size) + L(' byte', ' bytes') : '']),
+    cell(L('Loại', 'Type'), [kindOf(row), extOf(row) ? '.' + extOf(row) : '']),
+    cell(L('Tạo lúc', 'Created'), stamp(row.ctime)),
+    cell(L('Sửa lần cuối', 'Modified'), stamp(row.mtime)));
   const extra = el('dl', { class: 'extra' }), more = el('div', { class: 'more' }, el('div', {}, extra));
   box.append(
     el('div', { class: 'title' }, el('h2', { title: row.name }, row.name),
       el('div', { class: 'acts' },
-        el('button', { class: 'pill main', onclick: () => act('open', [row.path]) }, icon('open'), 'Mở'),
-        el('button', { class: 'pill round', title: 'Mở thư mục chứa file (Ctrl+Enter)', onclick: () => act('reveal', [row.path]) }, icon('folder')),
-        el('button', { class: 'pill round', title: 'Sao chép đường dẫn', onclick: () => { act('copypath', [row.path]); note('Đã sao chép đường dẫn'); } }, icon('copy')),
-        el('button', { class: 'pill round', title: 'Xem lớn (phím cách)', onclick: () => full(!wide) }, icon('full')))),
+        el('button', { class: 'pill main', onclick: () => act('open', [row.path]) }, icon('open'), L('Mở', 'Open')),
+        el('button', { class: 'pill round', title: L('Mở thư mục chứa file (Ctrl+Enter)', 'Show in folder (Ctrl+Enter)'), onclick: () => act('reveal', [row.path]) }, icon('folder')),
+        el('button', { class: 'pill round', title: L('Sao chép đường dẫn', 'Copy path'), onclick: () => { act('copypath', [row.path]); note(L('Đã sao chép đường dẫn', 'Path copied')); } }, icon('copy')),
+        el('button', { class: 'pill round', title: L('Xem lớn (phím cách)', 'Full screen (Space)'), onclick: () => full(!wide) }, icon('full')))),
     crumbs, grid, more);
   queueMicrotask(() => crumbs.scrollLeft = 1e5);
   f.setSize = v => grid.firstChild.replaceWith(size(v));
@@ -201,12 +203,12 @@ function facts(row, f) {
     if (extra.children.length) requestAnimationFrame(() => more.classList.add('on'));
   };
   f.facts = info => {
-    grid.children[1].replaceWith(cell('Loại', [kindOf(row, info), info.ext ? 'Đuôi .' + info.ext : '']));
-    grid.children[2].replaceWith(cell('Tạo lúc', stamp(info.created)));
-    grid.children[3].replaceWith(cell('Sửa lần cuối', stamp(info.modified)));
-    if (!info.dir) f.setSize([bytes(info.size), info.size >= 1000 ? num(info.size) + ' byte' : '']);
+    grid.children[1].replaceWith(cell(L('Loại', 'Type'), [kindOf(row, info), info.ext ? '.' + info.ext : '']));
+    grid.children[2].replaceWith(cell(L('Tạo lúc', 'Created'), stamp(info.created)));
+    grid.children[3].replaceWith(cell(L('Sửa lần cuối', 'Modified'), stamp(info.modified)));
+    if (!info.dir) f.setSize([bytes(info.size), info.size >= 1000 ? num(info.size) + L(' byte', ' bytes') : '']);
     const l = [];
-    if (info.attrs.length) l.push(['Thuộc tính', info.attrs.join(', ')]);
+    if (info.attrs.length) l.push([L('Thuộc tính', 'Attributes'), info.attrs.join(', ')]);
     if (!info.dir) api('props', { p: row.path }).then(p => live(f) && f.addFacts([...p, ...l])).catch(() => live(f) && f.addFacts(l));
     else f.addFacts(l);
   };
@@ -216,17 +218,17 @@ function facts(row, f) {
 // ---------- Thanh công cụ nhỏ nổi trên nội dung ----------
 function tools(f, { zoom, one, fits, label, turn }) {
   const t = el('div', { class: 'tools glass deep' });
-  const lab = el('button', { class: 'lab', title: 'Xem đúng cỡ thật (100%)', onclick: one });
-  const fit = el('button', { title: 'Vừa khung (Ctrl+0)', onclick: fits }, icon('whole'));
+  const lab = el('button', { class: 'lab', title: L('Xem đúng cỡ thật (100%)', 'Actual size (100%)'), onclick: one });
+  const fit = el('button', { title: L('Vừa khung (Ctrl+0)', 'Fit to view (Ctrl+0)'), onclick: fits }, icon('whole'));
   if (label) t.append(el('span', { class: 'where' }));
-  t.append(el('button', { title: 'Thu nhỏ (Ctrl và -)', onclick: () => zoom(1 / 1.3) }, icon('minus')), lab, el('button', { title: 'Phóng to (Ctrl và +)', onclick: () => zoom(1.3) }, icon('plus')), fit);
-  if (turn) t.append(el('button', { title: 'Xoay', onclick: turn }, icon('turn')));
+  t.append(el('button', { title: L('Thu nhỏ (Ctrl và -)', 'Zoom out (Ctrl and -)'), onclick: () => zoom(1 / 1.3) }, icon('minus')), lab, el('button', { title: L('Phóng to (Ctrl và +)', 'Zoom in (Ctrl and +)'), onclick: () => zoom(1.3) }, icon('plus')), fit);
+  if (turn) t.append(el('button', { title: L('Xoay', 'Rotate'), onclick: turn }, icon('turn')));
   f.stage.append(t);
   return {
-    zoom: v => { const s = v < .0995 ? (v * 100).toFixed(1).replace('.', ',') + '%' : Math.round(v * 100) + '%'; if (lab.textContent !== s) lab.textContent = s; },
+    zoom: v => { const s = v < .0995 ? (v * 100).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : Math.round(v * 100) + '%'; if (lab.textContent !== s) lab.textContent = s; },
     where: v => { const w = $('.where', t); if (w && w.textContent !== v) w.textContent = v; },
     // Nút vừa khung cho biết bấm vào thì sẽ thành kiểu nào.
-    next: v => { if (fit.v === v) return; fit.v = v; fit.replaceChildren(icon(v)); fit.dataset.tip = v === 'across' ? 'Vừa chiều ngang' : 'Vừa khung (Ctrl+0)'; }
+    next: v => { if (fit.v === v) return; fit.v = v; fit.replaceChildren(icon(v)); fit.dataset.tip = v === 'across' ? L('Vừa chiều ngang', 'Fit to width') : L('Vừa khung (Ctrl+0)', 'Fit to view (Ctrl+0)'); }
   };
 }
 
@@ -235,7 +237,7 @@ let hints = 0, hinted = 0;
 function hint() {
   if (hints > 2 || performance.now() - hinted < 9000) return;
   hints++; hinted = performance.now();
-  note('Giữ Ctrl rồi lăn chuột để phóng to');
+  note(L('Giữ Ctrl rồi lăn chuột để phóng to', 'Hold Ctrl and scroll to zoom'));
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -345,7 +347,7 @@ async function fetchImage(src) {
   if (ok) return img;
   let m = '';
   try { const r = await fetch(src); if (!r.ok) m = await r.text(); } catch { /* giữ thông báo chung */ }
-  throw new Error(m || 'Không giải mã được ảnh này');
+  throw new Error(m || L('Không giải mã được ảnh này', 'Could not decode this image'));
 }
 
 // ---------- Bàn xem: ảnh, file thiết kế, trang PDF ----------
@@ -398,7 +400,7 @@ function board(f, base, sheets, { vector, paper, name, count, tail } = {}) {
   };
 
   // Bản đồ nhỏ: thấy cả ảnh và phần đang nhìn, kéo để đi tới chỗ khác.
-  const eye = el('i'), ink = el('canvas'), map = el('div', { class: 'map glass deep', title: 'Kéo để tới chỗ khác' }, ink, eye);
+  const eye = el('i'), ink = el('canvas'), map = el('div', { class: 'map glass deep', title: L('Kéo để tới chỗ khác', 'Drag to move around') }, ink, eye);
   const sketch = () => {
     const l = leaves[0], img = l.img;
     if (!solo || !img) return;
@@ -715,14 +717,14 @@ const VIEW = {
     const d = await api('pdf', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    const what = /^(ai|eps|epsf|epsi)$/.test(info.ext) ? 'Bản vẽ' : 'Trang';
-    f.addFacts([[what === 'Trang' ? 'Số trang' : 'Số bản vẽ', num(d.count)], ['Khổ', d.pages[0] ? d.pages[0].map(v => (v / 96 * 2.54).toLocaleString('vi-VN', { maximumFractionDigits: 1 })).join(' × ') + ' cm' : '']], true);
+    const art = /^(ai|eps|epsf|epsi)$/.test(info.ext), what = art ? L('Bản vẽ', 'Artboard') : L('Trang', 'Page');
+    f.addFacts([[art ? L('Số bản vẽ', 'Artboards') : L('Số trang', 'Pages'), num(d.count)], [L('Khổ', 'Page size'), d.pages[0] ? d.pages[0].map(v => (v / 96 * 2.54).toLocaleString(LANG, { maximumFractionDigits: 1 })).join(' × ') + ' cm' : '']], true);
     const sheets = d.pages.map(([w, h], i) => ({
       w, h,
       src: w => url('page', { p: row.path, i, w, t: row.mtime }),
       area: (r, w) => url('area', { p: row.path, i, r: r.join(), w, t: row.mtime })
     }));
-    await board(f, base, sheets, { vector: true, paper: true, name: what, count: d.count, tail: d.count > d.pages.length ? `Còn ${num(d.count - d.pages.length)} trang nữa. Bấm Mở để xem hết.` : '' });
+    await board(f, base, sheets, { vector: true, paper: true, name: what, count: d.count, tail: d.count > d.pages.length ? L(`Còn ${num(d.count - d.pages.length)} trang nữa. Bấm Mở để xem hết.`, `${num(d.count - d.pages.length)} more pages. Click Open to see them all.`) : '' });
   },
   /** EPS: vẽ trọn file bằng Ghostscript; không được thì dùng ảnh nhỏ kèm sẵn và nói rõ. */
   async eps(f, row, info, base) {
@@ -730,7 +732,7 @@ const VIEW = {
       if (!live(f)) return;
       $$('.board,.tools,.map', f.stage).forEach(n => n.remove());
       try { await VIEW.render(f, row, info, base); } catch { throw e; }
-      f.addFacts([['Xem trước', 'Ảnh nhỏ kèm sẵn']]);
+      f.addFacts([[L('Xem trước', 'Preview'), L('Ảnh nhỏ kèm sẵn', 'Embedded thumbnail')]]);
       note(e.message);
     }
   },
@@ -741,7 +743,7 @@ const VIEW = {
     const s = scroller(f, base, { css: SHEET, cls: 'white', label: false });
     const put = v => {
       s.flow.innerHTML = v.html;
-      if (v.cut) s.flow.append(el('p', { class: 'cut' }, 'Bảng còn dài. Bấm Mở để xem hết.'));
+      if (v.cut) s.flow.append(el('p', { class: 'cut' }, L('Bảng còn dài. Bấm Mở để xem hết.', 'The table goes on. Click Open to see it all.')));
       s.box.scrollTop = s.box.scrollLeft = 0;
       fit();
     };
@@ -754,7 +756,7 @@ const VIEW = {
     };
     put(d);
     f.fit = fit;
-    f.addFacts([['Trang tính', num(d.sheets.length)]], true);
+    f.addFacts([[L('Trang tính', 'Sheets'), num(d.sheets.length)]], true);
     if (d.sheets.length > 1) {
       const t = el('div', { class: 'tabs seg wide' }), wrap = el('div', { class: 'tabwrap' }, t), seg = segment(t, 9);
       d.sheets.forEach((n, i) => t.append(el('button', { onclick: async e => {
@@ -788,15 +790,15 @@ const VIEW = {
     const fit = () => { s.fit = Math.min(1.25, (s.room - 10) / (d.width + 32)); s.tell(); };
     f.fit = fit;
     fit();
-    s.track('.leaf', 'Trang');
-    if (d.cut) s.flow.append(el('p', { class: 'cut' }, 'Tài liệu còn dài. Bấm Mở để xem hết.'));
+    s.track('.leaf', L('Trang', 'Page'));
+    if (d.cut) s.flow.append(el('p', { class: 'cut' }, L('Tài liệu còn dài. Bấm Mở để xem hết.', 'The document goes on. Click Open to see it all.')));
     s.shown();
   },
   async slides(f, row, info, base) {
     const d = await api('slides', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    f.addFacts([['Số slide', num(d.count)]], true);
+    f.addFacts([[L('Số slide', 'Slides'), num(d.count)]], true);
     const s = scroller(f, base, { css: SLIDE });
     s.count = d.count;
     s.flow.className = 'stack';
@@ -824,7 +826,7 @@ const VIEW = {
     v.disablePictureInPicture = true;
     v.volume = .6;
     const box = el('div', { class: 'film' }, v);
-    v.onerror = () => { if (live(f)) { const i = el('img', { src: big, alt: '', draggable: false }); box.replaceChildren(i, el('p', { class: 'glass deep' }, 'Khung xem trước không phát được kiểu mã hoá của video này. Bấm Mở để xem bằng trình phát trên máy.')); } };
+    v.onerror = () => { if (live(f)) { const i = el('img', { src: big, alt: '', draggable: false }); box.replaceChildren(i, el('p', { class: 'glass deep' }, L('Khung xem trước không phát được kiểu mã hoá của video này. Bấm Mở để xem bằng trình phát trên máy.', 'The preview cannot play this video format. Click Open to use your media player.'))); } };
     await base?.ready;
     if (!live(f)) return;
     f.stage.prepend(box);
@@ -834,13 +836,13 @@ const VIEW = {
     const ok = base && await base.ready;
     if (!live(f)) return;
     if (!ok) plate(f, row);
-    f.stage.append(el('audio', { controls: true, preload: 'metadata', src: url('raw', { p: row.path, t: row.mtime }), onerror: e => e.target.replaceWith(el('p', { class: 'under' }, 'Không phát được file âm thanh này ở đây.')) }));
+    f.stage.append(el('audio', { controls: true, preload: 'metadata', src: url('raw', { p: row.path, t: row.mtime }), onerror: e => e.target.replaceWith(el('p', { class: 'under' }, L('Không phát được file âm thanh này ở đây.', 'This audio file cannot be played here.'))) }));
   },
   async text(f, row, info) {
     const d = await api('text', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    f.addFacts([['Bảng mã', d.enc]]);
+    f.addFacts([[L('Bảng mã', 'Encoding'), d.enc]]);
     const box = el('div', { class: 'code', tabIndex: -1 }), lines = d.text.split('\n');
     const prose = /^(txt|log|srt|vtt|ass|nfo|)$/.test(info.ext) || lines.length > 6000;
     if (prose) box.append(el('pre', { class: 'prose' }, d.text));
@@ -849,7 +851,7 @@ const VIEW = {
       pre.innerHTML = paint(d.text, info.ext).split('\n').map(l => `<span>${l || ' '}</span>`).join('');
       box.append(pre);
     }
-    if (d.cut) box.append(el('p', { class: 'cut' }, 'File còn dài. Bấm Mở để xem hết.'));
+    if (d.cut) box.append(el('p', { class: 'cut' }, L('File còn dài. Bấm Mở để xem hết.', 'The file goes on. Click Open to see it all.')));
     reading(f, box);
   },
   async csv(f, row, info, base) {
@@ -866,9 +868,9 @@ const VIEW = {
     });
     t.append(tb);
     s.flow.append(t);
-    if (d.cut) s.flow.append(el('p', { class: 'cut' }, 'Bảng còn dài. Bấm Mở để xem hết.'));
+    if (d.cut) s.flow.append(el('p', { class: 'cut' }, L('Bảng còn dài. Bấm Mở để xem hết.', 'The table goes on. Click Open to see it all.')));
     s.shown();
-    f.addFacts([['Bảng mã', d.enc]]);
+    f.addFacts([[L('Bảng mã', 'Encoding'), d.enc]]);
   },
   async md(f, row) {
     const d = await api('text', { p: row.path });
@@ -881,7 +883,7 @@ const VIEW = {
   },
   async font(f, row) {
     const name = 'xem' + Date.now(), face = new FontFace(name, `url("${url('raw', { p: row.path })}")`);
-    try { await face.load(); } catch { throw new Error('Phông chữ này bị hỏng hoặc không đọc được'); }
+    try { await face.load(); } catch { throw new Error(L('Phông chữ này bị hỏng hoặc không đọc được', 'This font is damaged or unreadable')); }
     if (!live(f)) return;
     document.fonts.add(face);
     f.stop = () => document.fonts.delete(face);
@@ -896,9 +898,9 @@ const VIEW = {
       const own = [];
       for (let c = 0xE000; c < 0xF900 && own.length < 160; c++) if (has(String.fromCharCode(c))) own.push(String.fromCharCode(c));
       for (let c = 0x2190; c < 0x2C00 && own.length < 160; c++) if (has(String.fromCharCode(c))) own.push(String.fromCharCode(c));
-      return page(plainly('Phông này không có chữ cái, chỉ có ký hiệu.'), el('div', { class: 'glyphs' }, ...own.map(c => el('span', {}, c))));
+      return page(plainly(L('Phông này không có chữ cái, chỉ có ký hiệu.', 'This font has no letters, only symbols.')), el('div', { class: 'glyphs' }, ...own.map(c => el('span', {}, c))));
     }
-    if (!every('ạếữợỹđ')) return page(t(64, 'Tra hoa Aa'), plainly('Phông này không có đủ dấu tiếng Việt.'), t(30, 'The quick brown fox jumps'),
+    if (en || !every('ạếữợỹđ')) return page(t(64, en ? 'Hamburg Aa' : 'Tra hoa Aa'), en ? null : plainly('Phông này không có đủ dấu tiếng Việt.'), t(30, 'The quick brown fox jumps'),
       t(20, 'Aa Bb Cc Dd Ee Ff Gg Hh Ii Jj Kk Ll Mm Nn Oo Pp Qq Rr Ss Tt Uu Vv Ww Xx Yy Zz'), t(20, '0123456789  .,:;!?  &@#%  ()[]{}'));
     page(plainly('Có đủ dấu tiếng Việt.'), t(64, 'Trà hoa Ấ ỗ ữ'),
       t(30, 'Tìm nhanh mọi file trên máy và ổ mạng'), t(20, 'Aa Ăă Ââ Bb Cc Dd Đđ Ee Êê Gg Hh Ii Kk Ll Mm Nn Oo Ôô Ơơ Pp Qq Rr Ss Tt Uu Ưư Vv Xx Yy'),
@@ -908,28 +910,28 @@ const VIEW = {
     const d = await api('archive', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    f.addFacts([['Bên trong', num(d.count) + ' file'], ['Giải nén ra', bytes(d.size)]], true);
+    f.addFacts([[L('Bên trong', 'Contains'), num(d.count) + L(' file', d.count === 1 ? ' file' : ' files')], [L('Giải nén ra', 'Unpacked size'), bytes(d.size)]], true);
     const files = d.items.filter(i => !i[2]);
     f.stage.prepend(el('div', { class: 'code list' }, ...files.map(([n, s]) => {
       const k = n.lastIndexOf('/') + 1;
       return el('div', { class: 'li' }, el('span', { class: 'n' }, k ? el('small', {}, n.slice(0, k)) : null, n.slice(k)), el('i', {}, bytes(s)));
-    }), d.cut ? el('p', { class: 'cut' }, 'Danh sách còn dài.') : null));
+    }), d.cut ? el('p', { class: 'cut' }, L('Danh sách còn dài.', 'The list goes on.')) : null));
   },
   async folder(f, row) {
     const d = await api('folder', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    f.setSize([bytes(d.bytes), `${num(d.files)} file, ${num(d.dirs)} thư mục`]);
-    if (!d.count) return plate(f, row, 'Thư mục trống');
+    f.setSize([bytes(d.bytes), L(`${num(d.files)} file, ${num(d.dirs)} thư mục`, `${num(d.files)} file${d.files === 1 ? '' : 's'}, ${num(d.dirs)} folder${d.dirs === 1 ? '' : 's'}`)]);
+    if (!d.count) return plate(f, row, L('Thư mục trống', 'Empty folder'));
     const kids = d.items.map(i => ({ ...i, path: row.path.replace(/\\$/, '') + '\\' + i.name, ctime: 0 }));
     f.stage.prepend(el('div', { class: 'code list' },
-      el('button', { class: 'pill within', onclick: () => scopeTo(row.path.replace(/\\$/, '')) }, icon('search'), 'Tìm trong thư mục này'),
+      el('button', { class: 'pill within', onclick: () => scopeTo(row.path.replace(/\\$/, '')) }, icon('search'), L('Tìm trong thư mục này', 'Search in this folder')),
       ...kids.map(k => {
         const x = extOf(k);
         return el('div', { class: 'li go', onclick: e => { const r = e.currentTarget.getBoundingClientRect(); show(k, { from: { y: r.top, h: r.height } }); }, ondblclick: () => act('open', [k.path]) },
           el('img', { alt: '', loading: 'lazy', draggable: false, src: url('icon', { p: k.path, e: k.dir ? 'folder' : /^(exe|lnk|ico|url|msi|)$/.test(x) ? '' : x, w: Math.round(20 * dpr()) }), onerror: e => { e.target.style.visibility = 'hidden'; } }),
           el('span', { class: 'n' }, k.name), el('i', {}, k.dir ? '' : bytes(k.size)));
-      }), d.count > kids.length ? el('p', { class: 'cut' }, `Còn ${num(d.count - kids.length)} mục nữa.`) : null));
+      }), d.count > kids.length ? el('p', { class: 'cut' }, L(`Còn ${num(d.count - kids.length)} mục nữa.`, `${num(d.count - kids.length)} more items.`)) : null));
   },
   async none(f, row, info, base) {
     if (base && await base.ready && live(f)) {
@@ -939,7 +941,7 @@ const VIEW = {
       await big.decode().catch(() => {});
       if (live(f) && big.naturalWidth) { big.className = 'poster big'; base.img.replaceWith(big); return; }
     }
-    if (live(f)) plate(f, row, /^(exe|msi|lnk|url|dll|sys)$/.test(info.ext) ? '' : 'Loại file này chưa xem trước được nội dung.');
+    if (live(f)) plate(f, row, /^(exe|msi|lnk|url|dll|sys)$/.test(info.ext) ? '' : L('Loại file này chưa xem trước được nội dung.', 'This file type has no preview yet.'));
   }
 };
 

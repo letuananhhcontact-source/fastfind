@@ -14,6 +14,7 @@ use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::time::Duration;
 use fastfind::engine::Engine;
+use fastfind::lang::{self, tr};
 use fastfind::preview::{worker, xlsx::Locale};
 use fastfind::server::{Req, Server};
 use fastfind::volume::wide;
@@ -79,6 +80,8 @@ fn flag(name: &str) -> bool {
 }
 
 fn main() {
+    let chosen = arg("--lang").or_else(|| setting("ngonngu").pop());
+    lang::set(chosen.map_or_else(|| !vietnamese(), |l| l == "en"));
     if flag("--pdf-worker") {
         return worker::serve();
     }
@@ -143,6 +146,12 @@ fn save_setting(key: &str, values: &[String]) {
     let _ = std::fs::write(p, l.join("\r\n") + "\r\n");
 }
 
+/// Chưa chọn ngôn ngữ: máy để Windows hoặc vùng là tiếng Việt thì dùng tiếng Việt, còn lại dùng tiếng Anh.
+fn vietnamese() -> bool {
+    const VI: u16 = 0x2A;
+    unsafe { GetUserDefaultUILanguage() & 0x3FF == VI || GetUserDefaultLangID() & 0x3FF == VI }
+}
+
 fn locale() -> Locale {
     let get = |id: u32| unsafe {
         let mut b = [0u16; 80];
@@ -174,7 +183,10 @@ unsafe fn set_autostart(on: bool) {
 
 unsafe fn run(hidden: bool, class: *const u16) {
     let light = if flag("--light") { Some(true) } else if flag("--dark") { Some(false) } else { None };
-    let engine = Engine::start(data_file("FastFind.index"), setting("them"));
+    let engine = match arg("--only") {
+        Some(o) => Engine::start(None, Vec::new(), Some(o)),
+        None => Engine::start(data_file("FastFind.index"), setting("them"), None),
+    };
     let server = Server::new(engine, locale());
 
     let inst = GetModuleHandleW(null());
@@ -249,7 +261,11 @@ unsafe fn run(hidden: bool, class: *const u16) {
         reveal_window(a);
     }
     if let Err(e) = attach_web(a, !hidden) {
-        let m = format!("Không mở được giao diện vì thiếu Microsoft Edge WebView2.\n\n{e}\n\nCài lại Microsoft Edge hoặc WebView2 Runtime rồi mở lại FastFind.");
+        let m = format!(
+            "{}\n\n{e}\n\n{}",
+            tr("Không mở được giao diện vì thiếu Microsoft Edge WebView2.", "FastFind needs Microsoft Edge WebView2, which is missing."),
+            tr("Cài lại Microsoft Edge hoặc WebView2 Runtime rồi mở lại FastFind.", "Reinstall Microsoft Edge or the WebView2 Runtime, then open FastFind again.")
+        );
         MessageBoxW(null_mut(), wide(&m).as_ptr(), w!("FastFind"), MB_ICONERROR);
         return;
     }
@@ -390,7 +406,12 @@ unsafe fn hide(a: &App) {
     if !a.told.replace(true) && arg("--tag").is_none() {
         save_setting("dabao", &["1".into()]);
         let k = a.hotkey.get();
-        tray(a, NIM_MODIFY, Some(&format!("Nhấn {k} để mở lại. Muốn tắt hẳn: bấm chuột phải vào biểu tượng này, chọn Thoát.")));
+        let m = if lang::en() {
+            format!("Press {k} to bring it back. To quit, right-click this icon and choose Quit.")
+        } else {
+            format!("Nhấn {k} để mở lại. Muốn tắt hẳn: bấm chuột phải vào biểu tượng này, chọn Thoát.")
+        };
+        tray(a, NIM_MODIFY, Some(&m));
     }
 }
 
@@ -435,7 +456,7 @@ unsafe fn tray(a: &App, msg: NOTIFY_ICON_MESSAGE, balloon: Option<&str>) {
     put(&mut n.szTip, &format!("FastFind  {}", a.hotkey.get()));
     if let Some(b) = balloon {
         n.uFlags |= NIF_INFO;
-        put(&mut n.szInfoTitle, "FastFind vẫn đang chạy");
+        put(&mut n.szInfoTitle, tr("FastFind vẫn đang chạy", "FastFind is still running"));
         put(&mut n.szInfo, b);
     }
     Shell_NotifyIconW(msg, &n);
@@ -447,11 +468,11 @@ unsafe fn tray_menu(a: &App) {
         let f = if id == 0 { MF_SEPARATOR } else { MF_STRING | if on { MF_CHECKED } else { 0 } };
         AppendMenuW(m, f, id, wide(t).as_ptr());
     };
-    add(1, &format!("Mở FastFind\t{}", a.hotkey.get()), false);
-    add(2, "Quét lại tất cả các ổ", false);
-    add(3, "Tự chạy khi bật máy", autostart());
+    add(1, &format!("{}\t{}", tr("Mở FastFind", "Open FastFind"), a.hotkey.get()), false);
+    add(2, tr("Quét lại tất cả các ổ", "Rescan all drives"), false);
+    add(3, tr("Tự chạy khi bật máy", "Start with Windows"), autostart());
     add(0, "", false);
-    add(4, "Thoát", false);
+    add(4, tr("Thoát", "Quit"), false);
     let mut p: POINT = std::mem::zeroed();
     GetCursorPos(&mut p);
     SetForegroundWindow(a.win);
@@ -506,6 +527,14 @@ unsafe fn task(a: &App, v: &Value) {
         }
         "prefs" => save_setting("giaodien", &[v["prefs"].to_string()]),
         "autostart" => set_autostart(v["on"].as_bool().unwrap_or(false)),
+        "lang" => {
+            let l = if text("lang") == "en" { "en" } else { "vi" };
+            save_setting("ngonngu", &[l.into()]);
+            lang::set(l == "en");
+            // Tiến trình vẽ PDF mở lại sau sẽ dùng ngôn ngữ mới.
+            a.server.rest();
+            js(a, "location.reload()");
+        }
         "min" => {
             ShowWindow(a.win, SW_MINIMIZE);
         }

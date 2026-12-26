@@ -1,4 +1,5 @@
 //! Excel: đọc tuần tự và dừng sớm, nên bảng tính vài chục MB vẫn hiện ngay.
+use crate::lang::{en, tr};
 use super::color::{Rgba, Theme};
 use super::xml::{self, EMPTY, Node, css_font, esc};
 use super::zipx::{self, Zip};
@@ -10,6 +11,10 @@ use std::io::{BufReader, Read};
 
 const ROWS: usize = 500;
 const COLS: usize = 80;
+
+const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS: [&str; 12] =
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /// Cách viết số/ngày theo cài đặt vùng của Windows.
 pub struct Locale {
@@ -133,7 +138,9 @@ fn date(v: f64, code: &str, d1904: bool) -> String {
                 o += &match n {
                     1 => d.to_string(),
                     2 => format!("{d:02}"),
+                    3 if en() => DAYS[wd as usize][..3].into(),
                     3 => ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][wd as usize].into(),
+                    _ if en() => DAYS[wd as usize].into(),
                     _ => ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][wd as usize].into(),
                 }
             }
@@ -141,6 +148,9 @@ fn date(v: f64, code: &str, d1904: bool) -> String {
                 let next = c[i + n..].iter().find(|x| x.is_ascii_alphabetic()).map(|x| x.to_ascii_lowercase());
                 o += &if after_hour || next == Some('s') {
                     format!("{mi:0w$}", w = n.min(2))
+                } else if n >= 3 && en() {
+                    let m = MONTHS[mo as usize - 1];
+                    if n == 3 { m[..3].into() } else { m.into() }
                 } else if n >= 3 {
                     format!("Thg {mo}")
                 } else {
@@ -153,7 +163,7 @@ fn date(v: f64, code: &str, d1904: bool) -> String {
             }
             's' => o += &format!("{se:0w$}", w = n.min(2)),
             'a' if low[c[..i].iter().collect::<String>().to_lowercase().len()..].starts_with("am/pm") => {
-                o += if h < 12 { "SA" } else { "CH" };
+                o += if h < 12 { tr("SA", "AM") } else { tr("CH", "PM") };
                 i += 5;
                 continue;
             }
@@ -443,7 +453,7 @@ fn shared(z: &mut Zip) -> Vec<String> {
 /// {sheets, active, html, cut}
 pub fn preview(path: &str, want: Option<usize>, loc: &Locale) -> Result<Value, String> {
     let z = &mut zipx::open(path)?;
-    let wb = xml::parse(&zipx::text(z, "xl/workbook.xml").ok_or("File Excel này có mật khẩu hoặc bị hỏng")?);
+    let wb = xml::parse(&zipx::text(z, "xl/workbook.xml").ok_or(tr("File Excel này có mật khẩu hoặc bị hỏng", "This Excel file is password protected or damaged"))?);
     let rels = zipx::rels(z, "xl/workbook.xml");
     let sheets: Vec<&Node> = wb
         .get("sheets")
@@ -463,13 +473,13 @@ pub fn preview(path: &str, want: Option<usize>, loc: &Locale) -> Result<Value, S
     let part = sheets.get(active).and_then(|s| rels.get(s.any("id").unwrap_or("")).cloned().or_else(|| {
         s.attrs.iter().find(|a| a.0.ends_with(":id")).and_then(|a| rels.get(&a.1).cloned())
     }));
-    let part = part.ok_or("Không thấy trang tính nào")?;
+    let part = part.ok_or(tr("Không thấy trang tính nào", "No sheets found"))?;
     let d1904 = wb.get("workbookPr").is_some_and(|p| matches!(p.attr("date1904"), Some("1" | "true")));
     let theme = zipx::text(z, "xl/theme/theme1.xml").map(|t| Theme::parse(&xml::parse(&t))).unwrap_or_default();
     let (styles, base) = styles(z, &theme, loc);
     let strings = shared(z);
 
-    let f = z.by_name(&part).map_err(|_| "Không đọc được trang tính")?;
+    let f = z.by_name(&part).map_err(|_| tr("Không đọc được trang tính", "Could not read the sheet"))?;
     let huge = f.size() > 40 << 20;
     let mut r = Reader::from_reader(BufReader::with_capacity(1 << 16, f));
     let (mut rows, mut heights) = (Vec::<Vec<Cell>>::new(), HashMap::<usize, f64>::new());

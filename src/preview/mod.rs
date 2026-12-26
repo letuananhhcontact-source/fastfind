@@ -16,6 +16,7 @@ pub mod xlsx;
 pub mod xml;
 pub mod zipx;
 
+use crate::lang::tr;
 use serde_json::{Value, json};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -96,12 +97,12 @@ pub type Blob = (&'static str, Vec<u8>);
 
 pub fn io_message(e: &std::io::Error) -> String {
     match e.raw_os_error() {
-        Some(2 | 3) => "File không còn ở đây".into(),
-        Some(5) => "Windows không cho phép đọc file này".into(),
-        Some(32 | 33) => "File đang được chương trình khác khoá".into(),
-        Some(53 | 64 | 67 | 121 | 1231) => "Không kết nối được ổ mạng".into(),
-        _ if e.kind() == std::io::ErrorKind::UnexpectedEof => "File bị thiếu dữ liệu, có thể chưa chép hoặc tải xong.".into(),
-        _ => format!("Không đọc được file ({e})"),
+        Some(2 | 3) => tr("File không còn ở đây", "The file is no longer here").into(),
+        Some(5) => tr("Windows không cho phép đọc file này", "Windows does not allow reading this file").into(),
+        Some(32 | 33) => tr("File đang được chương trình khác khoá", "Another program has locked this file").into(),
+        Some(53 | 64 | 67 | 121 | 1231) => tr("Không kết nối được ổ mạng", "Could not reach the network drive").into(),
+        _ if e.kind() == std::io::ErrorKind::UnexpectedEof => tr("File bị thiếu dữ liệu, có thể chưa chép hoặc tải xong.", "The file is incomplete. It may still be copying or downloading.").into(),
+        _ => format!("{} ({e})", tr("Không đọc được file", "Could not read the file")),
     }
 }
 
@@ -156,7 +157,7 @@ pub fn info(path: &str) -> Result<Value, String> {
     let m = std::fs::metadata(path).map_err(|e| io_message(&e))?;
     let secs = |t: u64| (t / 10_000_000) as i64 - 11_644_473_600;
     let a = m.file_attributes();
-    let flags: Vec<&str> = [(1, "Chỉ đọc"), (2, "Ẩn"), (4, "Hệ thống"), (0x800, "Nén"), (0x4000, "Mã hoá"), (0x1000, "Ngoại tuyến")]
+    let flags: Vec<&str> = [(1, tr("Chỉ đọc", "Read-only")), (2, tr("Ẩn", "Hidden")), (4, tr("Hệ thống", "System")), (0x800, tr("Nén", "Compressed")), (0x4000, tr("Mã hoá", "Encrypted")), (0x1000, tr("Ngoại tuyến", "Offline"))]
         .iter()
         .filter(|f| a & f.0 != 0)
         .map(|f| f.1)
@@ -194,32 +195,33 @@ pub fn cells(a: [f64; 4], w: u32, h: u32) -> [u32; 4] {
     [x, y, at(a[2], w).clamp(x + 1, w), at(a[3], h).clamp(y + 1, h)]
 }
 
-const PROPS: [(&str, &str); 25] = [
-    ("System.Image.Dimensions", "Kích thước ảnh"),
-    ("System.Image.HorizontalResolution", "Độ phân giải in"),
-    ("System.Photo.DateTaken", "Ngày chụp"),
-    ("System.Photo.CameraModel", "Máy ảnh"),
-    ("System.Photo.LensModel", "Ống kính"),
-    ("System.Photo.FNumber", "Khẩu độ"),
-    ("System.Photo.ExposureTime", "Tốc độ"),
-    ("System.Photo.ISOSpeed", "ISO"),
-    ("System.Photo.FocalLength", "Tiêu cự"),
-    ("System.Media.Duration", "Thời lượng"),
-    ("System.Video.FrameWidth", "w"),
-    ("System.Video.FrameHeight", "h"),
-    ("System.Video.FrameRate", "Khung hình"),
-    ("System.Audio.EncodingBitrate", "Tốc độ bit"),
-    ("System.Music.Artist", "Nghệ sĩ"),
-    ("System.Music.AlbumTitle", "Album"),
-    ("System.Title", "Tiêu đề"),
-    ("System.Author", "Tác giả"),
-    ("System.Document.LastAuthor", "Người sửa cuối"),
-    ("System.Document.PageCount", "Số trang"),
-    ("System.ApplicationName", "Tạo bằng"),
-    ("System.FileDescription", "Mô tả"),
-    ("System.FileVersion", "Phiên bản"),
-    ("System.Company", "Công ty"),
-    ("System.Link.TargetParsingPath", "Trỏ tới"),
+/// (thuộc tính của Windows, nhãn tiếng Việt, nhãn tiếng Anh)
+const PROPS: [(&str, &str, &str); 25] = [
+    ("System.Image.Dimensions", "Kích thước ảnh", "Image size"),
+    ("System.Image.HorizontalResolution", "Độ phân giải in", "Print resolution"),
+    ("System.Photo.DateTaken", "Ngày chụp", "Date taken"),
+    ("System.Photo.CameraModel", "Máy ảnh", "Camera"),
+    ("System.Photo.LensModel", "Ống kính", "Lens"),
+    ("System.Photo.FNumber", "Khẩu độ", "Aperture"),
+    ("System.Photo.ExposureTime", "Tốc độ", "Shutter speed"),
+    ("System.Photo.ISOSpeed", "ISO", "ISO"),
+    ("System.Photo.FocalLength", "Tiêu cự", "Focal length"),
+    ("System.Media.Duration", "Thời lượng", "Duration"),
+    ("System.Video.FrameWidth", "w", "w"),
+    ("System.Video.FrameHeight", "h", "h"),
+    ("System.Video.FrameRate", "Khung hình", "Frame rate"),
+    ("System.Audio.EncodingBitrate", "Tốc độ bit", "Bit rate"),
+    ("System.Music.Artist", "Nghệ sĩ", "Artist"),
+    ("System.Music.AlbumTitle", "Album", "Album"),
+    ("System.Title", "Tiêu đề", "Title"),
+    ("System.Author", "Tác giả", "Author"),
+    ("System.Document.LastAuthor", "Người sửa cuối", "Last edited by"),
+    ("System.Document.PageCount", "Số trang", "Pages"),
+    ("System.ApplicationName", "Tạo bằng", "Made with"),
+    ("System.FileDescription", "Mô tả", "Description"),
+    ("System.FileVersion", "Phiên bản", "Version"),
+    ("System.Company", "Công ty", "Company"),
+    ("System.Link.TargetParsingPath", "Trỏ tới", "Points to"),
 ];
 
 /// Thông tin sâu hơn: [[nhãn, giá trị]...]
@@ -229,28 +231,29 @@ pub fn props(path: &str) -> Vec<(String, String)> {
     let (mut w, mut h) = (String::new(), String::new());
     for (i, v) in win::properties(path, &names) {
         match PROPS[i].1 {
-            "Trỏ tới" => out.push(("Trỏ tới".into(), win::link_target(path).unwrap_or(v))),
+            "Trỏ tới" => out.push((tr("Trỏ tới", "Points to").into(), win::link_target(path).unwrap_or(v))),
             "w" => w = v,
             "h" => h = v,
-            l => out.push((l.into(), v)),
+            l => out.push((tr(l, PROPS[i].2).into(), v)),
         }
     }
     if !w.is_empty() && !h.is_empty() {
-        out.insert(0, ("Kích thước hình".into(), format!("{w} × {h}")));
+        out.insert(0, (tr("Kích thước hình", "Frame size").into(), format!("{w} × {h}")));
     }
-    let size = |a: u32, b: u32| ("Kích thước ảnh".to_string(), format!("{a} × {b}"));
+    let dims = tr("Kích thước ảnh", "Image size");
+    let size = |a: u32, b: u32| (dims.to_string(), format!("{a} × {b}"));
     match ext(path).as_str() {
         "psd" | "psb" | "psdt" => {
             if let Some((w, h, mode)) = psd::size(path) {
-                out.retain(|p| p.0 != "Kích thước ảnh");
+                out.retain(|p| p.0 != dims);
                 out.insert(0, size(w as u32, h as u32));
-                out.insert(1, ("Hệ màu".into(), mode.into()));
+                out.insert(1, (tr("Hệ màu", "Color mode").into(), mode.into()));
                 if !psd::has_merged(path) {
-                    out.insert(2, ("Xem trước".into(), "Ghép từ layer".into()));
+                    out.insert(2, (tr("Xem trước", "Preview").into(), tr("Ghép từ layer", "Combined from layers").into()));
                 }
             }
         }
-        "tif" | "tiff" | "heic" | "webp" | "avif" if !out.iter().any(|p| p.0 == "Kích thước ảnh") => {
+        "tif" | "tiff" | "heic" | "webp" | "avif" if !out.iter().any(|p| p.0 == dims) => {
             out.splice(0..0, win::image_size(path).map(|(w, h)| size(w, h)));
         }
         _ => {}
@@ -345,7 +348,7 @@ pub fn read_at(path: &str, off: u64, len: usize) -> Option<Vec<u8>> {
 /// Ảnh lớn để xem, cạnh dài không quá `max`.
 pub fn render(path: &str, max: u32) -> Result<Blob, String> {
     let bmp = |p: Pixels| ("image/bmp", p.bmp());
-    let fail = |_| "Không giải mã được ảnh này".to_string();
+    let fail = |_| tr("Không giải mã được ảnh này", "Could not decode this image").to_string();
     match ext(path).as_str() {
         "psd" | "psb" | "psdt" => match psd::composite(path, max as usize) {
             Ok(i) => Ok(bmp(i)),
@@ -359,7 +362,7 @@ pub fn render(path: &str, max: u32) -> Result<Blob, String> {
             None => win::image(path, max).map(bmp).map_err(fail),
         },
         "ai" | "eps" | "epsf" | "epsi" | "cdr" | "indd" | "sketch" | "fig" | "procreate" | "xd" => {
-            let b = embedded(path).ok_or("File này không kèm ảnh xem trước")?;
+            let b = embedded(path).ok_or(tr("File này không kèm ảnh xem trước", "This file has no embedded preview"))?;
             win::image_bytes(&b, max).map(bmp).map_err(fail)
         }
         _ => win::image(path, max).map(bmp).map_err(fail),
@@ -444,7 +447,7 @@ pub fn mime(path: &str) -> &'static str {
 pub fn unlocked(path: &str) -> Result<(), String> {
     let name = path.rsplit('\\').next().unwrap_or(path);
     if name.starts_with("~$") {
-        return Err("File tạm do Office tự tạo khi tài liệu đang mở, không có nội dung để xem.".into());
+        return Err(tr("File tạm do Office tự tạo khi tài liệu đang mở, không có nội dung để xem.", "A temporary file Office creates while a document is open. There is nothing to preview.").into());
     }
     Ok(())
 }
@@ -456,7 +459,7 @@ pub fn sheet(path: &str, i: Option<usize>, loc: &xlsx::Locale) -> Result<Value, 
         "xlsb" | "ods" => old::sheet(path, i, loc),
         // Nhiều sàn TMĐT xuất file .xls mà ruột là .xlsx.
         "xls" if !zip => old::sheet(path, i, loc),
-        _ if xlsx::is_ole(path) => Err("File Excel này có mật khẩu".into()),
+        _ if xlsx::is_ole(path) => Err(tr("File Excel này có mật khẩu", "This Excel file is password protected").into()),
         _ => xlsx::preview(path, i, loc),
     }
 }
@@ -466,7 +469,7 @@ pub fn doc(path: &str) -> Result<Value, String> {
     match ext(path).as_str() {
         _ if head(path, 2).is_some_and(|b| b == b"PK") => docx::preview(path),
         "doc" => old::doc(path),
-        _ => Err("File Word này có mật khẩu hoặc bị hỏng".into()),
+        _ => Err(tr("File Word này có mật khẩu hoặc bị hỏng", "This Word file is password protected or damaged").into()),
     }
 }
 
@@ -475,7 +478,7 @@ pub fn plain(path: &str) -> Result<Value, String> {
     let limit = 400 << 10;
     let b = text::head(path, limit)?;
     if text::is_binary(&b) {
-        return Err("Đây không phải file chữ".into());
+        return Err(tr("Đây không phải file chữ", "This is not a text file").into());
     }
     let (t, enc) = text::decode(&b);
     Ok(json!({"text": t, "enc": enc, "cut": b.len() as u64 == limit}))

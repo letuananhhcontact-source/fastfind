@@ -1,4 +1,5 @@
 //! PowerPoint: dựng từng slide bằng các khối đặt theo toạ độ, có kế thừa bố cục và chủ đề.
+use crate::lang::tr;
 use super::color::{Rgba, Theme};
 use super::docx::ordinal;
 use super::xml::{self, EMPTY, Node, css_font, esc};
@@ -20,7 +21,7 @@ fn load(z: &mut Zip, name: &str) -> Node {
 }
 
 fn deck(z: &mut Zip) -> Result<Deck, String> {
-    let p = xml::parse(&zipx::text(z, "ppt/presentation.xml").ok_or("File PowerPoint này có mật khẩu hoặc bị hỏng")?);
+    let p = xml::parse(&zipx::text(z, "ppt/presentation.xml").ok_or(tr("File PowerPoint này có mật khẩu hoặc bị hỏng", "This PowerPoint file is password protected or damaged"))?);
     let rels = zipx::rels(z, "ppt/presentation.xml");
     let size = p.get("sldSz").unwrap_or(&EMPTY);
     Ok(Deck {
@@ -445,7 +446,7 @@ impl Slide<'_> {
                         self.table(t, rels, out);
                         out.push_str("</div>");
                     } else {
-                        let what = if n.find("chart").is_some() { "Biểu đồ" } else { "Đối tượng nhúng" };
+                        let what = if n.find("chart").is_some() { tr("Biểu đồ", "Chart") } else { tr("Đối tượng nhúng", "Embedded object") };
                         out.push_str(&format!("<div class=\"el ghost\" style=\"{pos}\">{what}</div>"));
                     }
                 }
@@ -496,7 +497,7 @@ impl Slide<'_> {
 pub fn slide(path: &str, i: usize) -> Result<Value, String> {
     let z = &mut zipx::open(path)?;
     let d = deck(z)?;
-    let part = d.slides.get(i).ok_or("Không có slide này")?;
+    let part = d.slides.get(i).ok_or(tr("Không có slide này", "No such slide"))?;
     let x = load(z, part);
     let rels = zipx::rels(z, part);
     let by = |r: &Rels, dir: &str| r.values().find(|v| v.contains(dir)).cloned().unwrap_or_default();

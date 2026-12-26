@@ -1,6 +1,7 @@
 //! Ghép ảnh từ các layer của file Photoshop, dùng khi file được lưu không kèm ảnh gộp.
 //! Có: nhóm, độ mờ, chế độ hoà trộn, mặt nạ, layer cắt theo layer dưới, layer màu trơn và hình vẽ.
 //! Chưa có: hiệu ứng layer (bóng, viền...) và layer chỉnh màu.
+use crate::lang::tr;
 use super::Pixels;
 use super::psd::{self, Header, R, num};
 use rayon::prelude::*;
@@ -267,7 +268,7 @@ fn tree(v: &[Layer]) -> Vec<Node> {
 /// Một kênh, mỗi điểm một byte.
 fn channel(r: &mut R, hd: &Header, a: Area, at: u64, len: u64) -> io::Result<Vec<u8>> {
     let (w, h) = (a.w(), a.h());
-    let bad = || io::Error::new(io::ErrorKind::InvalidData, "layer hỏng");
+    let bad = || io::Error::new(io::ErrorKind::InvalidData, tr("layer hỏng", "damaged layer"));
     if len < 2 || w * h == 0 || w * h > 900_000_000 || hd.depth == 1 {
         return Err(bad());
     }
@@ -611,7 +612,7 @@ pub fn compose(path: &str, max: usize) -> io::Result<Pixels> {
     r.seek(SeekFrom::Start(at))?;
     let layers = layers(&mut r, &hd)?;
     if layers.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, "File này không có ảnh gộp và cũng không có layer nào để ghép."));
+        return Err(io::Error::new(io::ErrorKind::Unsupported, tr("File này không có ảnh gộp và cũng không có layer nào để ghép.", "This file has no merged image and no layers to combine.")));
     }
     // Mỗi nhóm lồng nhau cần một mặt vẽ riêng, nên giữ dưới khoảng 4 triệu điểm.
     let mut step = hd.w.max(hd.h).div_ceil(max.max(1)).max(1);

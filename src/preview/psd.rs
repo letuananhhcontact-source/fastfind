@@ -1,5 +1,6 @@
 //! Ảnh ghép sẵn trong file Photoshop (PSD/PSB). Chỉ đọc những dòng ảnh cần dùng,
 //! nên file vài GB trên ổ mạng vẫn xem được nhanh.
+use crate::lang::tr;
 use super::Pixels;
 use image::{RgbaImage, imageops};
 use std::fs::File;
@@ -28,7 +29,7 @@ pub fn header(r: &mut R) -> io::Result<Header> {
     r.read_exact(&mut sig)?;
     let ver = num(r, 2)?;
     if &sig != b"8BPS" || !(ver == 1 || ver == 2) {
-        return Err(bad("Không phải file Photoshop"));
+        return Err(bad(tr("Không phải file Photoshop", "Not a Photoshop file")));
     }
     r.seek_relative(6)?;
     let h = Header {
@@ -40,7 +41,7 @@ pub fn header(r: &mut R) -> io::Result<Header> {
         big: ver == 2,
     };
     if h.w == 0 || h.h == 0 || h.w > 300_000 || h.h > 300_000 || h.channels == 0 || h.channels > 56 {
-        return Err(bad("Kích thước ảnh không hợp lệ"));
+        return Err(bad(tr("Kích thước ảnh không hợp lệ", "Invalid image size")));
     }
     Ok(h)
 }
@@ -77,8 +78,8 @@ pub fn thumbnail(path: &str) -> Option<Vec<u8>> {
 pub fn size(path: &str) -> Option<(usize, usize, &'static str)> {
     let h = header(&mut open(path).ok()?).ok()?;
     let mode = match h.mode {
-        0 | 1 | 8 => "Xám",
-        2 => "Bảng màu",
+        0 | 1 | 8 => tr("Xám", "Grayscale"),
+        2 => tr("Bảng màu", "Indexed"),
         3 => "RGB",
         4 => "CMYK",
         9 => "Lab",
@@ -300,7 +301,7 @@ pub fn merged(path: &str, max: usize, area: Option<[f64; 4]>) -> io::Result<Pixe
     let after = r.stream_position()? + n;
     let (real, named) = notes(r, n as i64).unwrap_or((true, true));
     if !real {
-        return Err(unsupported("File này không có ảnh gộp sẵn"));
+        return Err(unsupported(tr("File này không có ảnh gộp sẵn", "This file has no merged image")));
     }
     r.seek(SeekFrom::Start(after))?;
     let n = num(r, if hd.big { 8 } else { 4 })?;
@@ -309,11 +310,11 @@ pub fn merged(path: &str, max: usize, area: Option<[f64; 4]>) -> io::Result<Pixe
     r.seek(SeekFrom::Start(after))?;
     let packing = num(r, 2)?;
     if packing > 3 || !matches!(hd.depth, 1 | 8 | 16 | 32) {
-        return Err(unsupported("Kiểu nén hoặc độ sâu màu này chưa hỗ trợ"));
+        return Err(unsupported(tr("Kiểu nén hoặc độ sâu màu này chưa hỗ trợ", "This compression or bit depth is not supported yet")));
     }
     let inks = inks(hd.mode);
     if hd.channels < inks {
-        return Err(unsupported("Thiếu kênh màu"));
+        return Err(unsupported(tr("Thiếu kênh màu", "Missing color channels")));
     }
     // Kênh ngay sau các kênh màu là độ trong suốt. File do công cụ khác Photoshop tạo hay quên đánh dấu
     // điều này: khi có layer mà kênh thừa duy nhất không có tên thì cũng là nó.

@@ -1,66 +1,74 @@
 import { $, $$, el, icon, animate, calm, setCalm, Drop, segment, float, closeFloat, floating } from '/water.js';
 import * as preview from '/preview.js';
+import { L, en } from '/lang.js';
 
 export const boot = window.boot || { prefs: {}, hotkey: '' };
+// Đổi ngôn ngữ là nạp lại trang: mang theo cài đặt và chữ đang tìm.
+const kept = JSON.parse(sessionStorage.kept || '{}');
+delete sessionStorage.kept;
+Object.assign(boot, kept.boot);
 export const ipc = (op, more = {}) => window.ipc?.postMessage(JSON.stringify({ op, ...more }));
 export const api = async (path, q = {}) => {
   const s = Object.entries(q).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
   const r = await fetch('/api/' + path + (s ? '?' + s : ''));
-  if (!r.ok) throw new Error((await r.text()) || 'Không đọc được');
+  if (!r.ok) throw new Error((await r.text()) || L('Không đọc được', 'Could not read this'));
   return r.json();
 };
 export const url = (path, q) => '/api/' + path + '?' + Object.entries(q).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 
 // ---------- Cách viết số, ngày, dung lượng ----------
-const nf = new Intl.NumberFormat('vi-VN');
+export const LANG = en ? 'en-US' : 'vi-VN';
+const nf = new Intl.NumberFormat(LANG);
 export const num = n => nf.format(n);
 export function bytes(n) {
   if (n < 1000) return num(n) + ' byte';
   const u = ['KB', 'MB', 'GB', 'TB'];
   let i = -1;
   do { n /= 1024; i++; } while (n >= 999.5 && i < 3);
-  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n) + ' ' + u[i];
+  return new Intl.NumberFormat(LANG, { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n) + ' ' + u[i];
 }
 const two = n => String(n).padStart(2, '0');
 const midnight = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d / 1000; };
 export const clock = d => two(d.getHours()) + ':' + two(d.getMinutes());
-export const dmy = d => two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear();
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+// Tiếng Anh ghi tên tháng, vì 03/04 mỗi nước hiểu một kiểu.
+export const dmy = d => en ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear();
 export function when(s) {
   if (!s) return '';
   const d = new Date(s * 1000);
-  if (s >= midnight() && s < midnight(-1)) return 'Hôm nay ' + clock(d);
-  if (s >= midnight(1) && s < midnight()) return 'Hôm qua ' + clock(d);
+  if (s >= midnight() && s < midnight(-1)) return L('Hôm nay ', 'Today ') + clock(d);
+  if (s >= midnight(1) && s < midnight()) return L('Hôm qua ', 'Yesterday ') + clock(d);
   return dmy(d);
 }
 export const extOf = r => r.dir ? '' : (/\.([^.\\]+)$/.exec(r.name)?.[1] || '').toLowerCase();
 export const parentOf = p => p.replace(/\\[^\\]*$/, '') || p;
 
 const KINDS = [
-  ['all', 'Tất cả'],
-  ['dir', 'Thư mục'],
-  ['doc', 'Tài liệu', 'pdf doc docx docm xls xlsx xlsm xlsb csv ppt pptx txt md rtf odt ods odp'],
-  ['img', 'Ảnh', 'jpg jpeg jfif png gif webp heic heif avif bmp tif tiff cr2 cr3 nef arw dng raf rw2 orf'],
-  ['art', 'Thiết kế', 'psd psb ai eps cdr indd svg fig xd sketch afdesign afphoto ttf otf'],
+  ['all', L('Tất cả', 'All')],
+  ['dir', L('Thư mục', 'Folders')],
+  ['doc', L('Tài liệu', 'Documents'), 'pdf doc docx docm xls xlsx xlsm xlsb csv ppt pptx txt md rtf odt ods odp'],
+  ['img', L('Ảnh', 'Images'), 'jpg jpeg jfif png gif webp heic heif avif bmp tif tiff cr2 cr3 nef arw dng raf rw2 orf'],
+  ['art', L('Thiết kế', 'Design'), 'psd psb ai eps cdr indd svg fig xd sketch afdesign afphoto ttf otf'],
   ['vid', 'Video', 'mp4 mov mkv avi wmv webm m4v flv 3gp mts prproj aep'],
-  ['aud', 'Âm thanh', 'mp3 wav m4a aac flac ogg opus wma'],
-  ['zip', 'File nén', 'zip rar 7z tar gz tgz iso cab'],
-  ['app', 'Ứng dụng', 'exe msi lnk bat cmd ps1 appx msix']
+  ['aud', L('Âm thanh', 'Audio'), 'mp3 wav m4a aac flac ogg opus wma'],
+  ['zip', L('File nén', 'Archives'), 'zip rar 7z tar gz tgz iso cab'],
+  ['app', L('Ứng dụng', 'Apps'), 'exe msi lnk bat cmd ps1 appx msix']
 ];
 const TYPE = {
-  pdf: 'PDF', doc: 'Word', docx: 'Word', docm: 'Word', xls: 'Excel', xlsx: 'Excel', xlsm: 'Excel', xlsb: 'Excel', csv: 'Bảng CSV', ppt: 'PowerPoint',
-  pptx: 'PowerPoint', txt: 'Văn bản', md: 'Markdown', psd: 'Photoshop', psb: 'Photoshop', ai: 'Illustrator', cdr: 'CorelDRAW', indd: 'InDesign',
-  exe: 'Ứng dụng', lnk: 'Lối tắt', cr2: 'Ảnh thô CR2', dng: 'Ảnh thô DNG', nef: 'Ảnh thô NEF', arw: 'Ảnh thô ARW', ttf: 'Phông chữ', otf: 'Phông chữ'
+  pdf: 'PDF', doc: 'Word', docx: 'Word', docm: 'Word', xls: 'Excel', xlsx: 'Excel', xlsm: 'Excel', xlsb: 'Excel', csv: L('Bảng CSV', 'CSV table'), ppt: 'PowerPoint',
+  pptx: 'PowerPoint', txt: L('Văn bản', 'Text'), md: 'Markdown', psd: 'Photoshop', psb: 'Photoshop', ai: 'Illustrator', cdr: 'CorelDRAW', indd: 'InDesign',
+  exe: L('Ứng dụng', 'App'), lnk: L('Lối tắt', 'Shortcut'), cr2: L('Ảnh thô CR2', 'CR2 raw photo'), dng: L('Ảnh thô DNG', 'DNG raw photo'), nef: L('Ảnh thô NEF', 'NEF raw photo'), arw: L('Ảnh thô ARW', 'ARW raw photo'), ttf: L('Phông chữ', 'Font'), otf: L('Phông chữ', 'Font')
 };
 export const named = x => x in TYPE;
-export const typeOf = r => r.dir ? 'Thư mục' : TYPE[extOf(r)] || extOf(r).toUpperCase() || 'File';
+export const typeOf = r => r.dir ? L('Thư mục', 'Folder') : TYPE[extOf(r)] || extOf(r).toUpperCase() || 'File';
 
 const SORTS = [
-  ['relevance', 'Phù hợp nhất', true], ['name', 'Tên', true], ['date', 'Ngày sửa', false], ['created', 'Ngày tạo', false],
-  ['size', 'Dung lượng', false], ['type', 'Loại', true], ['path', 'Vị trí', true]
+  ['relevance', L('Phù hợp nhất', 'Best match'), true], ['name', L('Tên', 'Name'), true], ['date', L('Ngày sửa', 'Modified'), false], ['created', L('Ngày tạo', 'Created'), false],
+  ['size', L('Dung lượng', 'Size'), false], ['type', L('Loại', 'Type'), true], ['path', L('Vị trí', 'Location'), true]
 ];
-const SIZES = [['Trống', 0, 0], ['Dưới 100 KB', 1, 102399], ['100 KB đến 1 MB', 102400, 1048575], ['1 đến 10 MB', 1048576, 10485759],
-  ['10 đến 100 MB', 10485760, 104857599], ['100 MB đến 1 GB', 104857600, 1073741823], ['Trên 1 GB', 1073741824, 2 ** 53]];
-const DATES = [['Hôm nay', 0], ['7 ngày qua', 6], ['30 ngày qua', 29], ['3 tháng qua', 90], ['12 tháng qua', 364], ['Cũ hơn 12 tháng', -364]];
+const SIZES = [[L('Trống', 'Empty'), 0, 0], [L('Dưới 100 KB', 'Under 100 KB'), 1, 102399], [L('100 KB đến 1 MB', '100 KB to 1 MB'), 102400, 1048575], [L('1 đến 10 MB', '1 to 10 MB'), 1048576, 10485759],
+  [L('10 đến 100 MB', '10 to 100 MB'), 10485760, 104857599], [L('100 MB đến 1 GB', '100 MB to 1 GB'), 104857600, 1073741823], [L('Trên 1 GB', 'Over 1 GB'), 1073741824, 2 ** 53]];
+const DATES = [[L('Hôm nay', 'Today'), 0], [L('7 ngày qua', 'Last 7 days'), 6], [L('30 ngày qua', 'Last 30 days'), 29], [L('3 tháng qua', 'Last 3 months'), 90], [L('12 tháng qua', 'Last 12 months'), 364], [L('Cũ hơn 12 tháng', 'Older than 12 months'), -364]];
 
 // ---------- Trạng thái ----------
 const pref = Object.assign({ view: 'details', sort: 'relevance', asc: true, pane: 0.46, show: true, hover: true, motion: true }, boot.prefs);
@@ -371,7 +379,7 @@ function chosen() {
   if (n > 1) {
     let sum = 0, all = true;
     for (const i of list.sel) { const r = list.rows.get(i); if (r) sum += r.size; else all = false; }
-    text = `Đang chọn ${num(n)} mục` + (all && sum ? `, tổng ${bytes(sum)}` : '');
+    text = L(`Đang chọn ${num(n)} mục`, `${num(n)} selected`) + (all && sum ? L(', tổng ', ', ') + bytes(sum) : '');
   }
   if (box.textContent !== text) box.textContent = text;
 }
@@ -382,7 +390,7 @@ export function act(op, paths) {
   const rows = list.picked();
   if (!rows.length) return;
   ipc(op, { seq: st.seq, rows });
-  if (op === 'copy' || op === 'copypath') note(op === 'copy' ? (rows.length > 1 ? `Đã sao chép ${rows.length} mục` : 'Đã sao chép file') : 'Đã sao chép đường dẫn');
+  if (op === 'copy' || op === 'copypath') note(op === 'copy' ? (rows.length > 1 ? L(`Đã sao chép ${rows.length} mục`, `Copied ${rows.length} items`) : L('Đã sao chép file', 'File copied')) : L('Đã sao chép đường dẫn', 'Path copied'));
 }
 let noteTimer;
 export function note(t) {
@@ -445,8 +453,8 @@ export async function search({ keep = false } = {}) {
 }
 function count(r) {
   const o = $('#count');
-  o.replaceChildren(...(r.recent ? [el('b', {}, num(r.count)), ' file làm việc gần đây'] : [el('b', {}, num(r.count)), ' kết quả']));
-  o.dataset.tip = `Tìm trong ${r.ms < 1 ? 'chưa tới 1' : Math.round(r.ms)} ms`;
+  o.replaceChildren(...(r.recent ? [el('b', {}, num(r.count)), L(' file làm việc gần đây', ' recent files')] : [el('b', {}, num(r.count)), L(' kết quả', r.count === 1 ? ' result' : ' results')]));
+  o.dataset.tip = L('Tìm trong ', 'Found in ') + (r.ms < 1 ? L('chưa tới 1', 'under 1') : Math.round(r.ms)) + ' ms';
 }
 const filtered = () => st.exts.size + st.sizes.size + !!st.modified + !!st.created;
 function empty() {
@@ -454,11 +462,11 @@ function empty() {
   e.hidden = st.count > 0;
   if (st.count) return;
   const scan = st.drives.filter(d => d.state === 'scanning').map(d => d.root.replace(/\\$/, ''));
-  const kids = [el('strong', {}, st.text ? 'Không có file nào khớp' : 'Chưa có gì ở đây')];
-  if (scan.length) kids.push(el('p', {}, `Đang đọc danh sách file trên ${scan.join(', ')}. Kết quả sẽ tự hiện thêm.`));
-  else if (st.text) kids.push(el('p', {}, 'Thử gõ ít chữ hơn. Không cần gõ dấu và không cần đúng thứ tự.'));
+  const kids = [el('strong', {}, st.text ? L('Không có file nào khớp', 'No matching files') : L('Chưa có gì ở đây', 'Nothing here yet'))];
+  if (scan.length) kids.push(el('p', {}, L(`Đang đọc danh sách file trên ${scan.join(', ')}. Kết quả sẽ tự hiện thêm.`, `Reading the file list on ${scan.join(', ')}. More results will appear on their own.`)));
+  else if (st.text) kids.push(el('p', {}, L('Thử gõ ít chữ hơn. Không cần gõ dấu và không cần đúng thứ tự.', 'Try fewer words. Accents and word order do not matter.')));
   if (filtered() || st.kind !== 'all' || st.roots.size || st.scope)
-    kids.push(el('button', { class: 'pill glass', onclick: clearFilters }, 'Bỏ hết bộ lọc'));
+    kids.push(el('button', { class: 'pill glass', onclick: clearFilters }, L('Bỏ hết bộ lọc', 'Clear all filters')));
   e.replaceChildren(...kids);
 }
 function clearFilters() {
@@ -472,9 +480,9 @@ function setScope(p, quiet) {
   st.scope = p;
   const s = $('#scope');
   s.hidden = !p;
-  s.replaceChildren(...(p ? [p.split('\\').filter(Boolean).pop(), el('button', { title: 'Tìm lại ở mọi nơi', onclick: e => { e.preventDefault(); setScope(null); } }, icon('x'))] : []));
+  s.replaceChildren(...(p ? [p.split('\\').filter(Boolean).pop(), el('button', { title: L('Tìm lại ở mọi nơi', 'Search everywhere again'), onclick: e => { e.preventDefault(); setScope(null); } }, icon('x'))] : []));
   if (p) s.dataset.tip = p;
-  q.placeholder = p ? 'Tìm trong thư mục này' : 'Tìm theo tên file hoặc thư mục';
+  q.placeholder = p ? L('Tìm trong thư mục này', 'Search in this folder') : L('Tìm theo tên file hoặc thư mục', 'Search files and folders by name');
   if (!quiet) { q.focus(); search(); }
 }
 export const scopeTo = p => { q.value = st.text = ''; $('#clear').hidden = true; setScope(p); };
@@ -524,8 +532,8 @@ function sortLabel() {
   head();
 }
 function dirWords(s) {
-  return { name: ['A đến Z', 'Z đến A'], type: ['A đến Z', 'Z đến A'], path: ['A đến Z', 'Z đến A'], size: ['Nhỏ trước', 'Lớn trước'],
-    date: ['Cũ trước', 'Mới trước'], created: ['Cũ trước', 'Mới trước'], relevance: ['Khớp nhất trước', 'Khớp nhất sau'] }[s];
+  return { name: [L('A đến Z', 'A to Z'), L('Z đến A', 'Z to A')], type: [L('A đến Z', 'A to Z'), L('Z đến A', 'Z to A')], path: [L('A đến Z', 'A to Z'), L('Z đến A', 'Z to A')], size: [L('Nhỏ trước', 'Smallest first'), L('Lớn trước', 'Largest first')],
+    date: [L('Cũ trước', 'Oldest first'), L('Mới trước', 'Newest first')], created: [L('Cũ trước', 'Oldest first'), L('Mới trước', 'Newest first')], relevance: [L('Khớp nhất trước', 'Best first'), L('Khớp nhất sau', 'Best last')] }[s];
 }
 $('#sort').onclick = () => {
   const box = el('div', { class: 'menu' });
@@ -540,13 +548,13 @@ $('#sort').onclick = () => {
 };
 
 // ---------- Tiêu đề cột, bấm để sắp xếp, mũi tên để lọc ----------
-const COLS = [['name', 'Tên', 'c0'], ['date', 'Ngày sửa', 'c1', 'modified'], ['created', 'Ngày tạo', 'c2', 'created'], ['type', 'Loại', 'c3', 'exts'], ['size', 'Dung lượng', 'c4', 'sizes']];
+const COLS = [['name', L('Tên', 'Name'), 'c0'], ['date', L('Ngày sửa', 'Modified'), 'c1', 'modified'], ['created', L('Ngày tạo', 'Created'), 'c2', 'created'], ['type', L('Loại', 'Type'), 'c3', 'exts'], ['size', L('Dung lượng', 'Size'), 'c4', 'sizes']];
 function head() {
   const active = { modified: st.modified, created: st.created, exts: st.exts.size, sizes: st.sizes.size };
   $('#head').replaceChildren(...COLS.map(([s, n, c, f]) => {
     const h = el('div', { class: 'hc ' + c + (pref.sort === s ? ' sorted' + (pref.asc ? '' : ' desc') : '') },
       el('button', { class: 'hs', onclick: () => setSort(s) }, el('span', {}, n), icon('down')));
-    if (f) h.append(el('button', { class: 'hf' + (active[f] ? ' has' : ''), 'aria-label': 'Lọc theo ' + n.toLowerCase(), onclick: e => filterPanel(e.currentTarget, [f]) }, icon('filter')));
+    if (f) h.append(el('button', { class: 'hf' + (active[f] ? ' has' : ''), 'aria-label': L('Lọc theo ', 'Filter by ') + n.toLowerCase(), onclick: e => filterPanel(e.currentTarget, [f]) }, icon('filter')));
     return h;
   }));
 }
@@ -577,30 +585,30 @@ function filterPanel(anchor, only) {
   const dateSec = (key, title) => {
     const cur = st[key], c = f?.[key] || [], max = Math.max(...c, 1);
     const inp = (v, name) => el('input', { type: 'date', value: v ? new Date(v * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '', 'aria-label': name });
-    const a = inp(cur?.from > 1 && cur.from, 'Từ ngày'), b = inp(cur?.to < 4294967295 && cur?.to, 'Đến ngày');
+    const a = inp(cur?.from > 1 && cur.from, L('Từ ngày', 'From date')), b = inp(cur?.to < 4294967295 && cur?.to, L('Đến ngày', 'To date'));
     a.onchange = b.onchange = () => {
       const x = a.value && secs(new Date(a.value + 'T00:00')), y = b.value && secs(new Date(b.value + 'T23:59:59'));
       st[key] = x || y ? { from: x || 1, to: y || 4294967295 } : null;
       refreshFilters();
     };
     return el('section', {}, el('h3', {}, title), ...DATES.map(([n], i) => row(n, cur?.i === i, c[i], max, () => { st[key] = cur?.i === i ? null : { i }; done(); })),
-      el('div', { class: 'range' }, el('span', {}, 'Từ'), a, el('span', {}, 'đến'), b));
+      el('div', { class: 'range' }, el('span', {}, L('Từ', 'From')), a, el('span', {}, L('đến', 'to')), b));
   };
   const parts = {
     exts: () => {
       const l = f ? f.exts.slice(0, only ? 40 : 14) : [];
       for (const x of st.exts) if (!l.some(e => e[0] === x)) l.unshift([x, 0]);
       const max = l[0]?.[1] || 1;
-      return el('section', {}, el('h3', {}, 'Loại file'), ...l.map(([x, c]) => row(x ? TYPE[x] ? `${TYPE[x]} (.${x})` : '.' + x : 'Không có đuôi', st.exts.has(x), c, max,
+      return el('section', {}, el('h3', {}, L('Loại file', 'File type')), ...l.map(([x, c]) => row(x ? TYPE[x] ? `${TYPE[x]} (.${x})` : '.' + x : L('Không có đuôi', 'No extension'), st.exts.has(x), c, max,
         () => { st.exts.has(x) ? st.exts.delete(x) : st.exts.add(x); done(); })));
     },
-    sizes: () => { const max = f && Math.max(...f.sizes, 1); return el('section', {}, el('h3', {}, 'Dung lượng'), ...SIZES.map(([n], i) => row(n, st.sizes.has(i), f?.sizes[i], max, () => { st.sizes.has(i) ? st.sizes.delete(i) : st.sizes.add(i); done(); }))); },
-    modified: () => dateSec('modified', 'Ngày sửa'),
-    created: () => dateSec('created', 'Ngày tạo')
+    sizes: () => { const max = f && Math.max(...f.sizes, 1); return el('section', {}, el('h3', {}, L('Dung lượng', 'Size')), ...SIZES.map(([n], i) => row(n, st.sizes.has(i), f?.sizes[i], max, () => { st.sizes.has(i) ? st.sizes.delete(i) : st.sizes.add(i); done(); }))); },
+    modified: () => dateSec('modified', L('Ngày sửa', 'Modified')),
+    created: () => dateSec('created', L('Ngày tạo', 'Created'))
   };
   const fill = () => {
     box.replaceChildren(...(only || ['exts', 'sizes', 'modified', 'created']).map(k => parts[k]()));
-    if (!only && filtered()) box.append(el('button', { class: 'reset', onclick: () => { st.exts.clear(); st.sizes.clear(); st.modified = st.created = null; done(); } }, 'Bỏ lọc'));
+    if (!only && filtered()) box.append(el('button', { class: 'reset', onclick: () => { st.exts.clear(); st.sizes.clear(); st.modified = st.created = null; done(); } }, L('Bỏ lọc', 'Clear filters')));
   };
   fill();
   facets().then(x => { f = x; if (box.isConnected) fill(); }).catch(() => {});
@@ -609,7 +617,7 @@ $('#filter').onclick = () => filterPanel($('#filter'));
 function refreshFilters(quiet) {
   const n = filtered();
   $('#filter').classList.toggle('has', n > 0);
-  $('#filter span').textContent = n ? `Lọc (${n})` : 'Lọc';
+  $('#filter span').textContent = L('Lọc', 'Filter') + (n ? ` (${n})` : '');
   head();
   drivesBar();
   if (!quiet) search();
@@ -630,23 +638,23 @@ function drivesBar() {
     const name = d.root.replace(/\\$/, '');
     const [, letter, label, n] = b.children;
     letter.textContent = name;
-    label.textContent = d.network && !d.label ? 'Mạng' : d.label;
-    n.textContent = d.state === 'offline' ? 'mất kết nối' : num(d.items);
+    label.textContent = d.network && !d.label ? L('Mạng', 'Network') : d.label;
+    n.textContent = d.state === 'offline' ? L('mất kết nối', 'offline') : num(d.items);
     b.dataset.state = d.state;
     b.classList.toggle('sel', st.roots.has(d.root));
     b.setAttribute('aria-pressed', st.roots.has(d.root));
-    b.dataset.tip = (d.network ? 'Ổ mạng. ' : '') + ({ scanning: 'Đang đọc danh sách file', refreshing: 'Đang cập nhật thay đổi', ready: 'Đã có đủ danh sách file', offline: 'Đang mất kết nối, vẫn tìm được theo danh sách lần trước' })[d.state] +
-      (d.total ? `. Còn trống ${bytes(d.free)} trên ${bytes(d.total)}` : '') + (d.denied ? `. ${num(d.denied)} thư mục Windows không cho đọc` : '') + '. Bấm để chỉ tìm trong ổ này.';
+    b.dataset.tip = (d.network ? L('Ổ mạng. ', 'Network drive. ') : '') + ({ scanning: L('Đang đọc danh sách file', 'Reading the file list'), refreshing: L('Đang cập nhật thay đổi', 'Catching up with changes'), ready: L('Đã có đủ danh sách file', 'File list is complete'), offline: L('Đang mất kết nối, vẫn tìm được theo danh sách lần trước', 'Offline. You can still search the last known list') })[d.state] +
+      (d.total ? L(`. Còn trống ${bytes(d.free)} trên ${bytes(d.total)}`, `. ${bytes(d.free)} free of ${bytes(d.total)}`) : '') + (d.denied ? L(`. ${num(d.denied)} thư mục Windows không cho đọc`, `. Windows denied access to ${num(d.denied)} folders`) : '') + L('. Bấm để chỉ tìm trong ổ này.', '. Click to search only this drive.');
     b.removeAttribute('aria-label');
   }
   for (const d of old.values()) d.remove();
 }
-drives.append(el('button', { id: 'place', class: 'dv glass add', title: 'Thêm thư mục mạng để tìm, ví dụ \\\\maychu\\thumuc', onclick: e => {
-  const i = el('input', { type: 'text', placeholder: '\\\\maychu\\thumuc', spellcheck: false, 'aria-label': 'Đường dẫn thư mục mạng' });
-  const f = el('form', { class: 'ask', onsubmit: ev => { ev.preventDefault(); if (i.value.trim()) { ipc('place', { path: i.value.trim() }); closeFloat(); note('Đang đọc ' + i.value.trim()); setTimeout(poll, 400); } } },
-    el('p', {}, 'Dán đường dẫn một thư mục trên máy chủ hoặc máy khác. Ổ mạng đã gắn chữ cái (như Z:) thì tự có sẵn.'), i, el('button', { class: 'pill main' }, 'Thêm'));
+drives.append(el('button', { id: 'place', class: 'dv glass add', title: L('Thêm thư mục mạng để tìm, ví dụ \\\\maychu\\thumuc', 'Add a network folder to search, for example \\\\server\\share'), onclick: e => {
+  const i = el('input', { type: 'text', placeholder: L('\\\\maychu\\thumuc', '\\\\server\\share'), spellcheck: false, 'aria-label': L('Đường dẫn thư mục mạng', 'Network folder path') });
+  const f = el('form', { class: 'ask', onsubmit: ev => { ev.preventDefault(); if (i.value.trim()) { ipc('place', { path: i.value.trim() }); closeFloat(); note(L('Đang đọc ', 'Reading ') + i.value.trim()); setTimeout(poll, 400); } } },
+    el('p', {}, L('Dán đường dẫn một thư mục trên máy chủ hoặc máy khác. Ổ mạng đã gắn chữ cái (như Z:) thì tự có sẵn.', 'Paste the path of a folder on a server or another PC. Network drives with a letter (like Z:) are already included.')), i, el('button', { class: 'pill main' }, L('Thêm', 'Add')));
   if (float(e.currentTarget, f, { cls: 'narrow' })) i.focus();
-} }, icon('plus'), el('span', {}, 'Thêm nơi tìm')));
+} }, icon('plus'), el('span', {}, L('Thêm nơi tìm', 'Add location'))));
 
 let polling, visible = true, lastSearch = 0;
 async function poll() {
@@ -740,32 +748,40 @@ function menu(x, y, i) {
   if (!r) return;
   const folder = r.dir ? r.path : parentOf(r.path);
   float({ x, y }, el('div', { class: 'menu' },
-    item(many ? `Mở ${Math.min(10, list.sel.size)} mục` : 'Mở', 'Enter', () => act('open')),
-    !r.dir && !many ? item('Mở bằng…', '', () => act('openwith')) : null,
-    item('Mở thư mục chứa', 'Ctrl+Enter', () => act('reveal')),
-    many ? null : item(r.dir ? 'Tìm trong thư mục này' : 'Tìm trong cùng thư mục', '', () => scopeTo(folder)),
+    item(many ? L(`Mở ${Math.min(10, list.sel.size)} mục`, `Open ${Math.min(10, list.sel.size)} items`) : L('Mở', 'Open'), 'Enter', () => act('open')),
+    !r.dir && !many ? item(L('Mở bằng…', 'Open with…'), '', () => act('openwith')) : null,
+    item(L('Mở thư mục chứa', 'Show in folder'), 'Ctrl+Enter', () => act('reveal')),
+    many ? null : item(r.dir ? L('Tìm trong thư mục này', 'Search in this folder') : L('Tìm trong cùng thư mục', 'Search in the same folder'), '', () => scopeTo(folder)),
     el('hr'),
-    item(many ? 'Sao chép các file' : r.dir ? 'Sao chép thư mục' : 'Sao chép file', 'Ctrl+C', () => act('copy')),
-    item('Sao chép đường dẫn', 'Ctrl+Shift+C', () => act('copypath')),
+    item(many ? L('Sao chép các file', 'Copy files') : r.dir ? L('Sao chép thư mục', 'Copy folder') : L('Sao chép file', 'Copy file'), 'Ctrl+C', () => act('copy')),
+    item(L('Sao chép đường dẫn', 'Copy path'), 'Ctrl+Shift+C', () => act('copypath')),
     el('hr'),
-    many ? null : item('Thuộc tính', 'Alt+Enter', () => act('properties')),
-    item('Menu đầy đủ của Windows', '', () => act('explorer'))));
+    many ? null : item(L('Thuộc tính', 'Properties'), 'Alt+Enter', () => act('properties')),
+    item(L('Menu đầy đủ của Windows', 'Full Windows menu'), '', () => act('explorer'))));
 }
 
+function speak(lang) {
+  if ((lang === 'en') === en) return closeFloat();
+  sessionStorage.kept = JSON.stringify({ boot: { prefs: pref, autostart: boot.autostart }, text: q.value });
+  ipc('prefs', { prefs: pref });
+  ipc('lang', { lang });
+}
 $('#more').onclick = () => {
   const box = el('div', { class: 'menu' });
   const sw = (name, on, set) => el('button', { class: on ? 'sel' : '', role: 'switch', 'aria-checked': on, onclick: () => { set(!on); fill(); } }, icon('check'), el('span', {}, name));
   const fill = () => box.replaceChildren(
-    sw('Rê chuột là xem trước', pref.hover, v => setPref('hover', v)),
-    sw('Hiệu ứng chuyển động', pref.motion, v => { setPref('motion', v); setCalm(!v); }),
-    sw('Tự chạy khi bật máy', boot.autostart, v => { boot.autostart = v; ipc('autostart', { on: v }); }),
+    sw(L('Rê chuột là xem trước', 'Preview on hover'), pref.hover, v => setPref('hover', v)),
+    sw(L('Hiệu ứng chuyển động', 'Motion effects'), pref.motion, v => { setPref('motion', v); setCalm(!v); }),
+    sw(L('Tự chạy khi bật máy', 'Start with Windows'), boot.autostart, v => { boot.autostart = v; ipc('autostart', { on: v }); }),
     el('hr'),
-    el('button', { onclick: () => { closeFloat(); ipc('rescan'); note('Đang quét lại các ổ'); } }, icon('check'), el('span', {}, 'Quét lại các ổ'), el('kbd', {}, 'F5')),
+    ...[['vi', 'Tiếng Việt'], ['en', 'English']].map(([l, n]) => el('button', { class: (l === 'en') === en ? 'sel' : '', role: 'menuitemradio', 'aria-checked': (l === 'en') === en, onclick: () => speak(l) }, icon('check'), el('span', { lang: l }, n))),
     el('hr'),
-    el('dl', { class: 'keys' }, ...[['Mở nhanh từ mọi nơi', boot.hotkey], ['Xem toàn màn hình', 'Phím cách'], ['Phóng to nội dung', 'Ctrl+lăn chuột'], ['Dời nội dung', 'Kéo chuột, Alt+mũi tên'], ['Đổi cỡ biểu tượng', 'Ctrl+lăn trên danh sách'], ['Bật/tắt xem trước', 'Ctrl+P'], ['Về ô tìm kiếm', 'Ctrl+F']]
+    el('button', { onclick: () => { closeFloat(); ipc('rescan'); note(L('Đang quét lại các ổ', 'Rescanning drives')); } }, icon('check'), el('span', {}, L('Quét lại các ổ', 'Rescan drives')), el('kbd', {}, 'F5')),
+    el('hr'),
+    el('dl', { class: 'keys' }, ...[[L('Mở nhanh từ mọi nơi', 'Open from anywhere'), boot.hotkey], [L('Xem toàn màn hình', 'Full screen preview'), L('Phím cách', 'Space')], [L('Phóng to nội dung', 'Zoom the preview'), L('Ctrl+lăn chuột', 'Ctrl+scroll')], [L('Dời nội dung', 'Pan the preview'), L('Kéo chuột, Alt+mũi tên', 'Drag, Alt+arrows')], [L('Đổi cỡ biểu tượng', 'Change icon size'), L('Ctrl+lăn trên danh sách', 'Ctrl+scroll on the list')], [L('Bật/tắt xem trước', 'Toggle preview'), 'Ctrl+P'], [L('Về ô tìm kiếm', 'Go to search box'), 'Ctrl+F']]
       .filter(k => k[1]).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, el('kbd', {}, b))])),
     el('hr'),
-    el('button', { onclick: () => ipc('quit') }, icon('check'), el('span', {}, 'Thoát hẳn')));
+    el('button', { onclick: () => ipc('quit') }, icon('check'), el('span', {}, L('Thoát hẳn', 'Quit'))));
   fill();
   float($('#more'), box);
 };
@@ -816,7 +832,7 @@ addEventListener('keydown', e => {
   if (floating()) return;
   if (ctrl && k.toLowerCase() === 'p') { e.preventDefault(); return $('#toggle').click(); }
   if (ctrl && (k.toLowerCase() === 'f' || k.toLowerCase() === 'l')) { e.preventDefault(); q.focus(); return q.select(); }
-  if (k === 'F5') { e.preventDefault(); ipc('rescan'); return note('Đang quét lại các ổ'); }
+  if (k === 'F5') { e.preventDefault(); ipc('rescan'); return note(L('Đang quét lại các ổ', 'Rescanning drives')); }
   if (inField) return;
   // Phóng to và dời nội dung của khung xem trước mà không cần chuột.
   if (ctrl && '+=-_0'.includes(k)) { e.preventDefault(); return preview.zoomKey({ '=': '+', _: '-' }[k] || k); }
@@ -864,7 +880,7 @@ window.tn = {
   state({ max }) {
     document.body.classList.toggle('max', max);
     $('[data-op=max] use').setAttribute('href', max ? '#i-restore' : '#i-max');
-    $('[data-op=max]').dataset.tip = max ? 'Thu lại' : 'Phóng to';
+    $('[data-op=max]').dataset.tip = max ? L('Thu lại', 'Restore') : L('Phóng to', 'Maximize');
   },
   list, st
 };
@@ -876,6 +892,7 @@ layoutPane();
 sortLabel();
 list.measure();
 preview.start($('#pane'));
+if (kept.text) { q.value = st.text = kept.text; $('#clear').hidden = false; }
 q.focus();
 // Hiện giao diện ngay, danh sách chảy vào khi nạp xong.
 requestAnimationFrame(() => { document.body.classList.remove('asleep'); ipc('ready'); });
