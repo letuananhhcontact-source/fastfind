@@ -169,7 +169,7 @@ pub fn info(path: &str) -> Result<Value, String> {
     let real = match kind {
         "render" if matches!(e.as_str(), "psd" | "psb" | "psdt") => psd::size(path).map(|s| (s.0 as u32, s.1 as u32)),
         "render" if matches!(e.as_str(), "tif" | "tiff" | "heic" | "heif" | "jxr" | "wdp" | "dds") => win::image_size(path),
-        "image" if m.file_size() >= 45_000_000 => win::image_size(path),
+        "image" if m.file_size() >= 45_000_000 || matches!(e.as_str(), "jpg" | "jpeg" | "jfif" | "png" | "bmp") && !win::bare_cmyk(path) => win::image_size(path),
         _ => None,
     };
     Ok(json!({
@@ -186,6 +186,20 @@ pub fn info(path: &str) -> Result<Value, String> {
         "kind": kind,
         "real": real,
     }))
+}
+
+/// Vùng `a` trên ảnh đã xoay theo thẻ EXIF `o` nằm ở đâu trên ảnh ghi trong file.
+pub fn unturn([l, t, r, b]: [f64; 4], o: u16) -> [f64; 4] {
+    match o {
+        2 => [1. - r, t, 1. - l, b],
+        3 => [1. - r, 1. - b, 1. - l, 1. - t],
+        4 => [l, 1. - b, r, 1. - t],
+        5 => [t, l, b, r],
+        6 => [t, 1. - r, b, 1. - l],
+        7 => [1. - b, 1. - r, 1. - t, 1. - l],
+        8 => [1. - b, l, 1. - t, r],
+        _ => [l, t, r, b],
+    }
 }
 
 /// Vùng `a` (phần của ảnh) thành ô điểm ảnh [trái, trên, phải, dưới], luôn có ít nhất một điểm.
@@ -305,7 +319,7 @@ fn embedded(path: &str) -> Option<Vec<u8>> {
     None
 }
 
-fn base64(s: &[u8]) -> Option<Vec<u8>> {
+pub fn base64(s: &[u8]) -> Option<Vec<u8>> {
     let (mut out, mut acc, mut bits) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0);
     // XMP ngắt dòng bằng "&#xA;".
     let mut skip = false;
@@ -495,6 +509,22 @@ pub fn table(path: &str) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn area_of_turned_photo() {
+        let cut = |p: &Pixels, a: [f64; 4]| {
+            let [x, y, x1, y1] = cells(a, p.w, p.h);
+            let bgra = (y..y1).flat_map(|y| (x..x1).flat_map(move |x| { let i = ((y * p.w + x) * 4) as usize; p.bgra[i..i + 4].to_vec() })).collect();
+            Pixels { w: x1 - x, h: y1 - y, bgra }
+        };
+        let whole = || Pixels { w: 8, h: 4, bgra: (0..32u8).flat_map(|i| [i; 4]).collect() };
+        for o in 1..=8 {
+            let seen = whole().turn(o);
+            let a = [1. / seen.w as f64, 2. / seen.h as f64, 3. / seen.w as f64, 3. / seen.h as f64];
+            let (want, got) = (cut(&seen, a), cut(&whole(), unturn(a, o)).turn(o));
+            assert_eq!((want.w, want.h, want.bgra), (got.w, got.h, got.bgra), "{o}");
+        }
+    }
     use std::io::{Read, Write};
 
     /// Đọc thử file bị làm hỏng ngẫu nhiên. Chạy: FASTFIND_HONG=<file danh sách> cargo test --lib hong -- --ignored --nocapture

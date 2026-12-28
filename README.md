@@ -21,6 +21,7 @@ FastFind removes that wait. Type a few letters, see the file, see what is inside
 - **Searches every drive at once.** Internal, USB and mapped network drives share one search box, and results update as you type.
 - **Shows what is inside.** Hover over a file or select it, and the content appears on the right. The PSD reader is built in, so Photoshop is not needed. Illustrator files saved with PDF content open without Illustrator.
 - **Has a preview you can work with.** Zoom, pan, rotate, go full screen. PDF, Illustrator and EPS artwork stays sharp when you zoom in.
+- **Drags straight into other apps.** Drop one file, or hundreds, into a chat, an email or a design app. FastFind draws the picture that follows the cursor itself, so it stays smooth even when the other app is busy.
 - **Forgives how you type.** Words can come in any order and can match the folder name instead of the file name. Accents are optional: `cafe` finds `Café`.
 - **Puts the likely file first.** System and app clutter is pushed down. Filter by type, size, date and drive.
 - **Stays on your PC.** The index sits next to the app. FastFind has no feature that sends file names or contents anywhere.
@@ -50,7 +51,7 @@ The file is not code-signed yet, so Windows SmartScreen may show a warning the f
 The app follows your Windows language: Vietnamese on Vietnamese systems, English everywhere else. You can switch in the **⋯** menu.
 
 - **Full EPS preview:** install Ghostscript or PDF24 (which includes it). Without either, FastFind shows the thumbnail stored in the file, if there is one.
-- **Network folder without a drive letter:** click **Add location** at the bottom and paste its path.
+- **Network folder without a drive letter:** click **Add location** in the sidebar and paste its path.
 
 ## What it can preview
 
@@ -84,7 +85,7 @@ Some types, such as HEIC, video and archives, depend on the decoders in your cop
 | `Ctrl+Alt+F` | Open FastFind from anywhere (`Ctrl+Shift+Space` if another app has taken it) |
 | `Ctrl+Enter` | Show in folder |
 | `Ctrl+C` / `Ctrl+Shift+C` | Copy file / copy path |
-| `Ctrl+P` | Show or hide the preview |
+| `Ctrl+P` / `Ctrl+B` | Show or hide the preview / the sidebar |
 | `Space` | Full screen preview |
 | `Ctrl` + scroll | Zoom |
 | `Shift` + scroll, `Alt` + arrows | Pan |
@@ -122,6 +123,7 @@ FastFind.exe --tag=dev --only=D:\Samples --lang=en  # separate test copy that re
 | `src/search.rs`, `src/fold.rs` | Query parsing, ranking, accent handling |
 | `src/preview/` | A reader for each file type |
 | `src/gui.rs`, `src/server.rs` | The Windows shell and the bridge to the interface |
+| `src/app/` | Drag and drop, the Explorer menu, opening and copying files |
 | `src/lang.rs`, `ui/lang.js` | Interface language: each text is written in both languages, side by side |
 | `ui/` | The interface, shown in WebView2 |
 

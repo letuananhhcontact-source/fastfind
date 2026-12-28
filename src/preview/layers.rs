@@ -604,6 +604,15 @@ fn mix(mode: &[u8; 4], b: [f32; 3], s: [f32; 3]) -> [f32; 3] {
 
 /// Ảnh ghép từ các layer, cạnh dài không quá `max`.
 pub fn compose(path: &str, max: usize) -> io::Result<Pixels> {
+    // Nhóm luồng riêng, ưu tiên thấp: ghép file nặng không làm khựng chuột và các ứng dụng khác.
+    static CREW: std::sync::LazyLock<Option<rayon::ThreadPool>> = std::sync::LazyLock::new(|| rayon::ThreadPoolBuilder::new().start_handler(|_| super::win::yielding()).build().ok());
+    match &*CREW {
+        Some(c) => c.install(|| flatten(path, max)),
+        None => flatten(path, max),
+    }
+}
+
+fn flatten(path: &str, max: usize) -> io::Result<Pixels> {
     let mut r = psd::open(path)?;
     let hd = psd::header(&mut r)?;
     let at = r.stream_position()?;

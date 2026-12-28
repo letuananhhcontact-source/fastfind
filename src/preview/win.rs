@@ -28,6 +28,12 @@ pub fn init(apartment: bool) {
     }
 }
 
+/// Luồng làm việc nặng nhường máy cho giao diện và các ứng dụng khác.
+pub fn yielding() {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
+}
+
 fn bitmap(h: HBITMAP) -> Option<Pixels> {
     unsafe {
         let mut b = BITMAP::default();
@@ -143,25 +149,48 @@ fn wic() -> Res<IWICImagingFactory> {
     unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
 }
 
+/// Ảnh mang hồ sơ màu riêng (điện thoại, máy ảnh, ảnh in CMYK) thì đổi về sRGB, để màu giống như khi mở bằng trình duyệt.
+fn srgb(f: &IWICImagingFactory, fr: &IWICBitmapFrameDecode, src: &IWICBitmapSource) -> Option<IWICColorTransform> {
+    unsafe {
+        let mut n = 0;
+        fr.GetColorContexts(&mut [], &mut n).ok()?;
+        let mut all: Vec<_> = (0..n.min(8)).map(|_| f.CreateColorContext().ok()).collect();
+        fr.GetColorContexts(&mut all, &mut n).ok()?;
+        let from = all.into_iter().flatten().find(|c| c.GetType() == Ok(WICColorContextProfile))?;
+        // Lượt hỏi độ dài luôn báo thiếu chỗ chứa, chỉ cần con số trả về.
+        let _ = from.GetProfileBytes(&mut [], &mut n);
+        let mut b = vec![0u8; n as usize];
+        from.GetProfileBytes(&mut b, &mut n).ok()?;
+        if b.windows(4).any(|w| w == b"sRGB") || b.windows(8).any(|w| w == b"\0s\0R\0G\0B") {
+            return None;
+        }
+        let to = f.CreateColorContext().ok()?;
+        to.InitializeFromExifColorSpace(1).ok()?;
+        let t = f.CreateColorTransformer().ok()?;
+        t.Initialize(src, &from, &to, &GUID_WICPixelFormat32bppBGRA).ok()?;
+        Some(t)
+    }
+}
+
+/// Máy ảnh và điện thoại ghi hướng xoay vào thẻ EXIF chứ không xoay ảnh. 1: không xoay.
+fn turned(fr: &IWICBitmapFrameDecode) -> u16 {
+    unsafe {
+        let mut v = PROPVARIANT::default();
+        let read = fr.GetMetadataQueryReader().and_then(|m| m.GetMetadataByName(windows::core::w!("System.Photo.Orientation"), &mut v));
+        read.ok().and_then(|_| u16::try_from(&v).ok()).unwrap_or(1)
+    }
+}
+
 /// `area`: chỉ lấy một vùng (trái, trên, phải, dưới; tính theo phần của ảnh), để phóng to vẫn nét.
 fn decode(f: &IWICImagingFactory, d: &IWICBitmapDecoder, max: u32, area: Option<[f64; 4]>) -> Res<Pixels> {
     unsafe {
         let fr = d.GetFrame(0)?;
         let (mut w, mut h) = (0, 0);
         fr.GetSize(&mut w, &mut h)?;
-        let mut turn = 1u16;
-        if let Ok(m) = fr.GetMetadataQueryReader() {
-            let mut v = PROPVARIANT::default();
-            if m.GetMetadataByName(windows::core::w!("System.Photo.Orientation"), &mut v).is_ok() {
-                turn = u16::try_from(&v).unwrap_or(1);
-            }
-        }
+        let turn = turned(&fr);
         let mut src: IWICBitmapSource = fr.cast()?;
         if let Some(a) = area {
-            if turn > 1 {
-                return Err(windows::core::Error::empty());
-            }
-            let [x, y, x1, y1] = super::cells(a, w, h);
+            let [x, y, x1, y1] = super::cells(super::unturn(a, turn), w, h);
             let c = f.CreateBitmapClipper()?;
             c.Initialize(&src, &WICRect { X: x as i32, Y: y as i32, Width: (x1 - x) as i32, Height: (y1 - y) as i32 })?;
             src = c.cast()?;
@@ -175,10 +204,12 @@ fn decode(f: &IWICImagingFactory, d: &IWICBitmapDecoder, max: u32, area: Option<
             s.Initialize(&src, sw, sh, WICBitmapInterpolationModeFant)?;
             src = s.cast()?;
         }
-        let c = f.CreateFormatConverter()?;
-        c.Initialize(&src, &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, None, 0., WICBitmapPaletteTypeCustom)?;
         let mut px = vec![0u8; (sw * sh * 4) as usize];
-        c.CopyPixels(std::ptr::null(), sw * 4, &mut px)?;
+        if srgb(f, &fr, &src).is_none_or(|c| c.CopyPixels(std::ptr::null(), sw * 4, &mut px).is_err()) {
+            let c = f.CreateFormatConverter()?;
+            c.Initialize(&src, &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, None, 0., WICBitmapPaletteTypeCustom)?;
+            c.CopyPixels(std::ptr::null(), sw * 4, &mut px)?;
+        }
         Ok(Pixels { w: sw, h: sh, bgra: px }.turn(turn))
     }
 }
@@ -218,6 +249,16 @@ pub fn image_bytes(b: &[u8], max: u32) -> Res<Pixels> {
     }
 }
 
+/// Ảnh CMYK không kèm hồ sơ màu: mỗi nơi đoán một kiểu, nên để nguyên cho khung xem tự hiện.
+pub fn bare_cmyk(path: &str) -> bool {
+    unsafe {
+        let mut n = 0;
+        let fr = wic().and_then(|f| f.CreateDecoderFromFilename(&HSTRING::from(path), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand)).and_then(|d| d.GetFrame(0));
+        fr.is_ok_and(|fr| fr.GetPixelFormat() == Ok(GUID_WICPixelFormat32bppCMYK) && fr.GetColorContexts(&mut [], &mut n).is_ok() && n == 0)
+    }
+}
+
+/// Cỡ ảnh như khi nhìn thấy, tức là sau khi đã xoay.
 pub fn image_size(path: &str) -> Option<(u32, u32)> {
     unsafe {
         let f = wic().ok()?;
@@ -226,8 +267,9 @@ pub fn image_size(path: &str) -> Option<(u32, u32)> {
             None => f.CreateDecoderFromFilename(&HSTRING::from(path), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand).ok()?,
         };
         let (mut w, mut h) = (0, 0);
-        d.GetFrame(0).ok()?.GetSize(&mut w, &mut h).ok()?;
-        Some((w, h))
+        let fr = d.GetFrame(0).ok()?;
+        fr.GetSize(&mut w, &mut h).ok()?;
+        Some(if (5..=8).contains(&turned(&fr)) { (h, w) } else { (w, h) })
     }
 }
 

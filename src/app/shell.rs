@@ -1,10 +1,8 @@
-//! Các thao tác với file nhờ Windows làm: kéo thả, menu của Explorer, mở, sao chép.
+//! Các thao tác với file nhờ Windows làm: menu của Explorer, mở, sao chép.
 use fastfind::lang::tr;
 use std::cell::RefCell;
 use fastfind::volume::wide;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
-use windows::Win32::System::Com::IDataObject;
-use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -70,14 +68,6 @@ fn array(paths: &[String]) -> Result<IShellItemArray> {
             ILFree(Some(id));
         }
         r
-    }
-}
-
-/// Kéo file ra ngoài: chỉ cho sao chép hoặc tạo lối tắt, không bao giờ di chuyển file gốc.
-pub fn drag(owner: isize, paths: &[String]) {
-    unsafe {
-        let Ok(d) = array(paths).and_then(|a| a.BindToHandler::<_, IDataObject>(None, &BHID_DataObject)) else { return };
-        let _ = SHDoDragDrop(Some(HWND(owner as _)), &d, None, DROPEFFECT_COPY | DROPEFFECT_LINK);
     }
 }
 

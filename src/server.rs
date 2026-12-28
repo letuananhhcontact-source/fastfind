@@ -4,7 +4,7 @@ use crate::lang::{self, tr};
 use crate::engine::{Engine, State};
 use crate::fold::fold;
 use crate::preview::{self as pv, worker::Pdf, xlsx::Locale};
-use crate::search::{Filters, Query, Results, Sort, search};
+use crate::search::{Filters, Query, Results, Row, Sort, search};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -80,7 +80,7 @@ impl Reply {
 
 type Job = Box<dyn FnOnce() + Send>;
 
-/// Nhóm luồng nền. `newest`: việc mới được làm trước (ảnh thu nhỏ đang hiện trên màn hình).
+/// Nhóm luồng nền. `heavy`: nhường máy cho việc khác. `newest`: việc mới được làm trước (ảnh thu nhỏ đang hiện trên màn hình).
 struct Pool {
     jobs: Mutex<VecDeque<Job>>,
     wake: Condvar,
@@ -88,12 +88,15 @@ struct Pool {
 }
 
 impl Pool {
-    fn start(threads: usize, newest: bool, apartment: bool) -> Arc<Pool> {
+    fn start(threads: usize, newest: bool, apartment: bool, heavy: bool) -> Arc<Pool> {
         let p = Arc::new(Pool { jobs: Mutex::default(), wake: Condvar::new(), newest });
         for _ in 0..threads {
             let p = p.clone();
             std::thread::spawn(move || {
                 pv::win::init(apartment);
+                if heavy {
+                    pv::win::yielding();
+                }
                 loop {
                     let mut q = p.jobs.lock().unwrap();
                     let job = loop {
@@ -180,12 +183,12 @@ impl Server {
             drives: Mutex::default(),
             locale,
             ui: std::env::var_os("FASTFIND_UI").map(Into::into),
-            finder: Pool::start(2, false, false),
-            quick: Pool::start(3, false, true),
-            files: Pool::start(4, true, false),
-            heavy: Pool::start(3, true, false),
-            small: Pool::start(6, true, true),
-            paper: Pool::start(1, true, false),
+            finder: Pool::start(2, false, false, false),
+            quick: Pool::start(3, false, true, false),
+            files: Pool::start(4, true, false, false),
+            heavy: Pool::start(3, true, false, true),
+            small: Pool::start(6, true, true, true),
+            paper: Pool::start(1, true, false, false),
         });
         let w = Arc::downgrade(&s);
         std::thread::spawn(move || {
@@ -355,8 +358,12 @@ impl Server {
 
     /// Đường dẫn của các dòng đang chọn.
     pub fn paths(&self, seq: u64, rows: &[usize]) -> Vec<String> {
+        self.files(seq, rows).into_iter().map(|f| f.path).collect()
+    }
+
+    pub fn files(&self, seq: u64, rows: &[usize]) -> Vec<Row> {
         let Some(r) = self.found(seq) else { return Vec::new() };
-        rows.iter().filter(|&&i| i < r.hits.len()).map(|&i| r.row(i).path).collect()
+        rows.iter().filter(|&&i| i < r.hits.len()).map(|&i| r.row(i)).collect()
     }
 
     fn search(&self, r: &Req, turn: u64) -> Reply {

@@ -1,5 +1,5 @@
-// Khung xem trước: mỗi loại file một cách hiện, chuyển cảnh loang ra như giọt nước.
-import { $, $$, el, icon, calm, animate, segment, tint, colorsOf, seeThrough } from '/water.js';
+// Khung xem trước: mỗi loại file một cách hiện.
+import { $, $$, el, icon, calm, animate, SOFT, segment, glaze, tint, colorsOf, seeThrough } from '/water.js';
 import { api, url, num, bytes, clock, dmy, extOf, typeOf, named, parentOf, act, ipc, note, scopeTo, getPref, LANG } from '/app.js';
 import { L, en } from '/lang.js';
 
@@ -7,7 +7,7 @@ let pane, face, cur = null, shownAt = 0, wide = false, late;
 const dpr = () => Math.max(1, devicePixelRatio);
 
 export const isFull = () => wide;
-export function start(p) { pane = p; blank(); }
+export function start(p) { pane = p; tint(null); blank(); }
 export function pause() { $$('video,audio', pane).forEach(m => m.pause()); }
 export const resized = () => face?.fit?.();
 /** Phím tắt: '+', '-', '0' để phóng, thu, vừa khung; pan để dời nội dung. */
@@ -18,7 +18,7 @@ function blank() {
   swap(el('div', { class: 'face hollow' }, el('p', {}, L('Rê chuột hoặc chọn một file để xem nội dung ở đây.', 'Hover over or select a file to see what is inside.'))), null, true);
 }
 
-/** Thay mặt kính: mặt mới loang ra từ dòng vừa chọn, mặt cũ nằm dưới tới khi bị phủ kín. */
+/** Đổi sang file khác: mặt mới hiện dần lên trên mặt cũ. */
 function swap(next, from, quick) {
   const old = $$('.face', pane);
   pane.append(next);
@@ -26,18 +26,9 @@ function swap(next, from, quick) {
   const gone = () => old.forEach(o => { o.stop?.(); o.remove(); });
   old.forEach(o => { $$('video,audio', o).forEach(m => m.pause()); o.stopped = true; });
   if (!old.length || quick || calm.matches) return gone();
-  const r = pane.getBoundingClientRect();
-  const y = from ? Math.max(0, Math.min(r.height, from.y + from.h / 2 - r.top)) : r.height / 2;
-  const far = Math.hypot(r.width, Math.max(y, r.height - y)) + 40;
-  // Bán kính theo hai trục khác nhau một chút để mép loang giống nước hơn hình tròn máy móc.
-  const a = next.animate([
-    { clipPath: `ellipse(0px 0px at -6px ${y}px)` },
-    { clipPath: `ellipse(${far * .34}px ${far * .24}px at ${r.width * .06}px ${y}px)`, offset: .32 },
-    { clipPath: `ellipse(${far * 1.08}px ${far * 1.02}px at ${r.width * .1}px ${y}px)` }
-  ], { duration: 460, easing: 'cubic-bezier(.3,.05,.2,1)' });
-  a.onfinish = gone;
-  a.oncancel = gone;
-  old.forEach(o => o.animate([{ transform: 'none' }, { transform: 'scale(.985)', opacity: .5 }], { duration: 460, fill: 'forwards' }));
+  old.forEach(o => o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }));
+  const a = next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' });
+  a.onfinish = a.oncancel = gone;
 }
 
 // ---------- Hiện một file ----------
@@ -51,7 +42,7 @@ export function show(row, { from, hover } = {}) {
   shownAt = now;
   const f = el('div', { class: 'face' });
   const stage = el('div', { class: 'stage' });
-  f.append(stage, facts(row, f));
+  f.append(stage, strip(row, f), facts(row, f));
   f.stage = stage;
   f.row = row;
   swap(f, from, rush);
@@ -67,14 +58,13 @@ async function fillFace(f, row) {
   const stage = f.stage, slow = setTimeout(() => stage.classList.add('loading'), 220);
   const wait = setTimeout(() => {
     if (!live(f)) return;
-    stage.classList.add('slow');
-    stage.append(el('p', { class: 'wait glass deep' }, L('Đang mở file', 'Opening file') + (row.size > 2e7 ? L(' nặng ', ', ') + bytes(row.size) : '')));
+    stage.append(el('p', { class: 'wait' }, L('Đang mở file', 'Opening file') + (row.size > 2e7 ? L(' nặng ', ', ') + bytes(row.size) : '')));
   }, 1600);
   tint(BYTYPE[extOf(row)] || null);
   let base = poster(f, row), info;
   try { info = await api('info', { p: row.path }); } catch (e) { info = { error: e.message }; }
   if (!live(f)) return clearTimeout(slow);
-  if (info.error) { clearTimeout(slow); clearTimeout(wait); stage.classList.remove('loading'); return plate(f, row, info.error); }
+  if (info.error) { clearTimeout(slow); clearTimeout(wait); stage.classList.remove('loading'); f.settle(); return plate(f, row, info.error); }
   f.facts(info);
   // Lối tắt: cho xem luôn nội dung của file nó trỏ tới.
   if (info.target && !/\.(exe|msc|bat|cmd|com)$/i.test(info.target)) {
@@ -93,9 +83,10 @@ async function fillFace(f, row) {
   }
   clearTimeout(slow);
   clearTimeout(wait);
-  stage.classList.remove('loading', 'slow');
+  stage.classList.remove('loading');
+  f.settle();
   const w = $('.wait', stage);
-  if (w) w.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, 12px) scale(.9)' }], { duration: 260, easing: 'ease-in' }).finished.finally(() => w.remove());
+  if (w) w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).finished.finally(() => w.remove());
 }
 
 const BYTYPE = {
@@ -166,7 +157,21 @@ const TOOLMADE = /^(openpyxl|python-docx|python-pptx|Steve Canny|Apache POI|Un-n
 const say = v => v.replace(/ frames\/second$/, L(' hình/giây', ' fps')).replace(/ sec\.$/, L(' giây', ' s')).replace(/^(\d+)\.\d\d (hình|fps)/, '$1 $2').replace(/(\d)([kM]bps)$/, '$1 $2').replace(/^ISO-/, '')
   .replace(/ (\d+):(\d\d) (AM|PM)$/, (_, h, m, p) => ` ${String(h % 12 + (p === 'PM' ? 12 : 0)).padStart(2, '0')}:${m}`);
 const PHOTO = /^(jpe?g|jfif|png|gif|webp|hei[cf]|avif|bmp|tiff?|svg)$/;
-const cell = (label, [v, sub]) => el('div', { class: 'cell' }, el('dt', {}, label), el('dd', {}, v, sub ? el('small', {}, sub) : null));
+const cell = (label, [v, sub]) => el('div', { class: 'cell', ...(sub ? { 'data-tip': sub } : {}) }, el('dt', {}, label), el('dd', {}, v));
+/** Số dòng thông tin của mỗi loại file ở lần trước, để chừa sẵn chỗ: khung nội dung khỏi nhảy khi thông tin về sau. */
+const rowsOf = new Map();
+
+/** Hàng nút dưới nội dung. */
+function strip(row, f) {
+  f.zoomBox = el('div', { class: 'set zoom' });
+  return el('div', { class: 'strip' },
+    el('button', { class: 'pill main', onclick: () => act('open', [row.path]) }, icon('open'), L('Mở', 'Open')),
+    el('div', { class: 'set' },
+      el('button', { title: L('Mở thư mục chứa file (Ctrl+Enter)', 'Show in folder (Ctrl+Enter)'), onclick: () => act('reveal', [row.path]) }, icon('folder')),
+      el('button', { title: L('Sao chép đường dẫn', 'Copy path'), onclick: () => { act('copypath', [row.path]); note(L('Đã sao chép đường dẫn', 'Path copied')); } }, icon('copy')),
+      el('button', { title: L('Xem lớn (phím cách)', 'Full screen (Space)'), onclick: () => full(!wide) }, icon('full'))),
+    f.zoomBox);
+}
 
 function facts(row, f) {
   const box = el('div', { class: 'facts' });
@@ -178,58 +183,102 @@ function facts(row, f) {
     crumbs.append(el('button', { 'data-tip': L('Mở ', 'Open ') + full, onclick: () => act('open', [full]) }, p));
   });
   const size = v => cell(L('Dung lượng', 'Size'), v);
-  const grid = el('dl', { class: 'grid' },
+  const kind = (r, i) => { const x = i ? i.ext : extOf(r); return cell(L('Loại', 'Type'), [kindOf(r, i), x ? '.' + x : '']); };
+  const grid = el('dl', { class: 'grid' }, kind(row),
     row.dir ? size([L('Đang tính', 'Calculating'), '']) : size([bytes(row.size), row.size >= 1000 ? num(row.size) + L(' byte', ' bytes') : '']),
-    cell(L('Loại', 'Type'), [kindOf(row), extOf(row) ? '.' + extOf(row) : '']),
-    cell(L('Tạo lúc', 'Created'), stamp(row.ctime)),
-    cell(L('Sửa lần cuối', 'Modified'), stamp(row.mtime)));
-  const extra = el('dl', { class: 'extra' }), more = el('div', { class: 'more' }, el('div', {}, extra));
-  box.append(
-    el('div', { class: 'title' }, el('h2', { title: row.name }, row.name),
-      el('div', { class: 'acts' },
-        el('button', { class: 'pill main', onclick: () => act('open', [row.path]) }, icon('open'), L('Mở', 'Open')),
-        el('button', { class: 'pill round', title: L('Mở thư mục chứa file (Ctrl+Enter)', 'Show in folder (Ctrl+Enter)'), onclick: () => act('reveal', [row.path]) }, icon('folder')),
-        el('button', { class: 'pill round', title: L('Sao chép đường dẫn', 'Copy path'), onclick: () => { act('copypath', [row.path]); note(L('Đã sao chép đường dẫn', 'Path copied')); } }, icon('copy')),
-        el('button', { class: 'pill round', title: L('Xem lớn (phím cách)', 'Full screen (Space)'), onclick: () => full(!wide) }, icon('full')))),
-    crumbs, grid, more);
-  queueMicrotask(() => crumbs.scrollLeft = 1e5);
-  f.setSize = v => grid.firstChild.replaceWith(size(v));
+    cell(L('Sửa lần cuối', 'Modified'), stamp(row.mtime)), cell(L('Tạo lúc', 'Created'), stamp(row.ctime)));
+  const sort = row.dir ? '/' : extOf(row), extra = [];
+  grid.style.setProperty('--rows', rowsOf.get(sort) || (row.dir ? 2 : 3));
+  box.append(el('div', { class: 'title' }, el('h2', {}, row.name)), crumbs, grid);
+  // Khung hẹp lại thì vẫn luôn thấy thư mục cuối, là chỗ chứa file.
+  new ResizeObserver(() => { crumbs.scrollLeft = 1e5; crumbs.classList.toggle('long', crumbs.scrollLeft > 1); }).observe(crumbs);
+  f.setSize = v => grid.children[1].replaceWith(size(v));
   f.addFacts = (list, first) => {
     for (const [k, v] of list) {
-      if (!v || TOOLMADE.test(v) || [...extra.children].some(d => d.firstChild.textContent === k)) continue;
-      const d = el('div', {}, el('dt', {}, k), el('dd', v.length > 18 ? { 'data-tip': say(v) } : {}, say(v)));
-      first ? extra.prepend(d) : extra.append(d);
+      if (!v || TOOLMADE.test(v) || extra.some(d => d.firstChild.textContent === k)) continue;
+      const d = cell(k, [say(v), v.length > 14 ? say(v) : '']);
+      first ? grid.children[3].after(d) : grid.append(d);
+      extra.push(d);
     }
-    if (extra.children.length) requestAnimationFrame(() => more.classList.add('on'));
+  };
+  // Đã có đủ thông tin: nhớ số dòng cho file cùng loại, và thu lại nếu chừa thừa.
+  f.settle = async () => {
+    await f.props;
+    if (!live(f)) return;
+    const n = Math.ceil(grid.children.length / 2);
+    rowsOf.set(sort, n);
+    grid.style.setProperty('--rows', n);
   };
   f.facts = info => {
-    grid.children[1].replaceWith(cell(L('Loại', 'Type'), [kindOf(row, info), info.ext ? '.' + info.ext : '']));
-    grid.children[2].replaceWith(cell(L('Tạo lúc', 'Created'), stamp(info.created)));
-    grid.children[3].replaceWith(cell(L('Sửa lần cuối', 'Modified'), stamp(info.modified)));
+    grid.children[0].replaceWith(kind(row, info));
+    grid.children[2].replaceWith(cell(L('Sửa lần cuối', 'Modified'), stamp(info.modified)));
+    grid.children[3].replaceWith(cell(L('Tạo lúc', 'Created'), stamp(info.created)));
     if (!info.dir) f.setSize([bytes(info.size), info.size >= 1000 ? num(info.size) + L(' byte', ' bytes') : '']);
     const l = [];
     if (info.attrs.length) l.push([L('Thuộc tính', 'Attributes'), info.attrs.join(', ')]);
-    if (!info.dir) api('props', { p: row.path }).then(p => live(f) && f.addFacts([...p, ...l])).catch(() => live(f) && f.addFacts(l));
+    if (!info.dir) f.props = api('props', { p: row.path }).then(p => live(f) && f.addFacts([...p, ...l])).catch(() => live(f) && f.addFacts(l));
     else f.addFacts(l);
   };
   return box;
 }
 
-// ---------- Thanh công cụ nhỏ nổi trên nội dung ----------
+// ---------- Phóng to, thu nhỏ: nằm ở hàng nút dưới nội dung ----------
 function tools(f, { zoom, one, fits, label, turn }) {
-  const t = el('div', { class: 'tools glass deep' });
   const lab = el('button', { class: 'lab', title: L('Xem đúng cỡ thật (100%)', 'Actual size (100%)'), onclick: one });
-  const fit = el('button', { title: L('Vừa khung (Ctrl+0)', 'Fit to view (Ctrl+0)'), onclick: fits }, icon('whole'));
-  if (label) t.append(el('span', { class: 'where' }));
-  t.append(el('button', { title: L('Thu nhỏ (Ctrl và -)', 'Zoom out (Ctrl and -)'), onclick: () => zoom(1 / 1.3) }, icon('minus')), lab, el('button', { title: L('Phóng to (Ctrl và +)', 'Zoom in (Ctrl and +)'), onclick: () => zoom(1.3) }, icon('plus')), fit);
-  if (turn) t.append(el('button', { title: L('Xoay', 'Rotate'), onclick: turn }, icon('turn')));
-  f.stage.append(t);
+  const fit = el('button', { title: L('Vừa khung (Ctrl+0)', 'Fit to view (Ctrl+0)'), onclick: fits }, icon('whole')), where = el('span', { class: 'where' });
+  f.zoomBox.replaceChildren(el('button', { title: L('Thu nhỏ (Ctrl và -)', 'Zoom out (Ctrl and -)'), onclick: () => zoom(1 / 1.3) }, icon('minus')), lab, el('button', { title: L('Phóng to (Ctrl và +)', 'Zoom in (Ctrl and +)'), onclick: () => zoom(1.3) }, icon('plus')), fit);
+  if (turn) f.zoomBox.append(el('button', { class: 'turn', title: L('Xoay', 'Rotate'), onclick: turn }, icon('turn')));
+  if (label) f.stage.append(where);
   return {
     zoom: v => { const s = v < .0995 ? (v * 100).toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : Math.round(v * 100) + '%'; if (lab.textContent !== s) lab.textContent = s; },
-    where: v => { const w = $('.where', t); if (w && w.textContent !== v) w.textContent = v; },
+    where: v => { if (where.textContent !== v) where.textContent = v; },
     // Nút vừa khung cho biết bấm vào thì sẽ thành kiểu nào.
     next: v => { if (fit.v === v) return; fit.v = v; fit.replaceChildren(icon(v)); fit.dataset.tip = v === 'across' ? L('Vừa chiều ngang', 'Fit to width') : L('Vừa khung (Ctrl+0)', 'Fit to view (Ctrl+0)'); }
   };
+}
+
+/** Hai thanh trượt nổi trên nội dung, mỏng, không chiếm chỗ. Kéo được, dày lên khi chạm vào. */
+function rails(f, box) {
+  const axis = down => {
+    const t = el('i'), r = el('div', { class: 'rail ' + (down ? 'v' : 'h'), hidden: true }, t);
+    const [seen, all, at] = down ? ['clientHeight', 'scrollHeight', 'scrollTop'] : ['clientWidth', 'scrollWidth', 'scrollLeft'];
+    let len = 0, was = 0;
+    r.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const b = r.getBoundingClientRect(), k = t.getBoundingClientRect(), p = v => down ? v.clientY - b.top : v.clientX - b.left;
+      const grab = e.target === t ? p(e) - (down ? k.top - b.top : k.left - b.left) : len / 2;
+      const move = v => { box[at] = (p(v) - grab) / (r[seen] - len) * (box[all] - box[seen]); };
+      r.setPointerCapture(e.pointerId);
+      r.classList.add('held');
+      if (e.target !== t) move(e);
+      r.onpointermove = move;
+      r.onpointerup = r.onpointercancel = () => { r.onpointermove = r.onpointerup = r.onpointercancel = null; r.classList.remove('held'); };
+    });
+    f.stage.append(r);
+    return () => {
+      const v = box[seen], a = box[all], on = a - v > 1;
+      if (r.hidden === on) r.hidden = !on;
+      if (!on) return;
+      const room = v - (down ? 6 : 17), pos = box[at];
+      len = Math.max(34, room * v / a);
+      if (Math.abs(was - len) > .5) { was = len; t.style[down ? 'height' : 'width'] = len + 'px'; }
+      t.style.transform = `translate${down ? 'Y' : 'X'}(${(room - len) * pos / (a - v)}px)`;
+    };
+  };
+  const both = [axis(true), axis(false)];
+  let due = false, foot = 0;
+  // Dưới vùng cuộn còn hàng tên trang tính thì thanh trượt đứng trên hàng đó.
+  const lift = () => {
+    const d = Math.round(f.stage.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom);
+    if (d !== foot) { foot = d; for (const r of $$('.rail', f.stage)) r.style.setProperty('--foot', d + 'px'); }
+  };
+  const sync = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; if (live(f)) { lift(); both.forEach(u => u()); } }); };
+  box.addEventListener('scroll', sync, { passive: true });
+  const ro = new ResizeObserver(sync);
+  ro.observe(box);
+  if (box.firstElementChild) ro.observe(box.firstElementChild);
+  sync();
+  return sync;
 }
 
 // ---------- Cuộn, kéo, phóng to: chung cho mọi loại nội dung ----------
@@ -243,9 +292,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /**
  * box là khung cuộn. get/set: mức phóng (1 là vừa khung). seat(x, y): phần tử nằm dưới con trỏ, để điểm
- * đang chỉ vào đứng yên khi phóng. rest: gọi khi đã đứng yên.
+ * đang chỉ vào đứng yên khi phóng. rest: gọi khi đã đứng yên. lens: xem hàm lens(), cho nội dung nặng.
  */
-function hand(f, box, { get, set, min, max, seat, rest, grab = true, dbl }) {
+function hand(f, box, { get, set, min, max, seat, rest, grab = true, dbl, lens }) {
   let to = 1, zooming = false, cx, cy, fx, fy, at;
   let sx = 0, sy = 0, gx = 0, gy = 0, gliding = false;
   const roomX = () => box.scrollWidth - box.clientWidth, roomY = () => box.scrollHeight - box.clientHeight;
@@ -255,8 +304,17 @@ function hand(f, box, { get, set, min, max, seat, rest, grab = true, dbl }) {
     box.scrollLeft += r.left + fx * r.width - cx;
     box.scrollTop += r.top + fy * r.height - cy;
   };
-  const mark = () => box.classList.toggle('grab', grab && loose());
+  const sync = rails(f, box);
+  const mark = () => { box.classList.toggle('grab', grab && loose()); sync(); };
   const land = () => { zooming = false; mark(); rest?.(); };
+  const seen = () => zooming || lens?.on ? to : get();
+  let late = 0;
+  const commit = () => {
+    clearTimeout(late);
+    if (!lens?.on || !live(f)) return;
+    lens.drop(() => set(to));
+    land();
+  };
   const step = dt => {
     if (!zooming || !live(f)) return zooming = false;
     const z = get(), k = Math.log(to / z), n = Math.abs(k) < .004 ? to : z * Math.exp(k * (1 - Math.exp(-dt * 16)));
@@ -269,17 +327,23 @@ function hand(f, box, { get, set, min, max, seat, rest, grab = true, dbl }) {
   const zoomTo = (z, x, y) => {
     const b = box.getBoundingClientRect();
     cx = x ?? b.left + box.clientWidth / 2; cy = y ?? b.top + box.clientHeight / 2;
-    at = seat(cx, cy);
-    const r = at.getBoundingClientRect();
-    fx = (cx - r.left) / (r.width || 1); fy = (cy - r.top) / (r.height || 1);
     gliding = false;
     to = clamp(z, min(), max());
     if (Math.abs(to - 1) < .035) to = 1;
+    if (lens && !calm.matches) {
+      clearTimeout(late);
+      late = setTimeout(commit, 430);
+      return lens.glide(get(), to, cx - b.left, cy - b.top);
+    }
+    at = seat(cx, cy);
+    const r = at.getBoundingClientRect();
+    fx = (cx - r.left) / (r.width || 1); fy = (cy - r.top) / (r.height || 1);
     if (calm.matches) { set(to); keep(); return land(); }
     if (!zooming) { zooming = true; animate(step); }
   };
-  const zoom = (k, x, y) => zoomTo((zooming ? to : get()) * k, x, y);
+  const zoom = (k, x, y) => zoomTo(seen() * k, x, y);
   const glideTo = (x, y) => {
+    commit();
     gx = clamp(x, 0, roomX()); gy = clamp(y, 0, roomY());
     if (calm.matches) return box.scrollTo(gx, gy);
     if (gliding) return;
@@ -301,15 +365,14 @@ function hand(f, box, { get, set, min, max, seat, rest, grab = true, dbl }) {
     let dx = e.deltaX * unit, dy = e.deltaY * unit;
     // Ctrl như trình duyệt, Alt như Photoshop và Illustrator.
     if (e.ctrlKey || e.altKey) return zoom(Math.exp(-clamp(dy || dx, -240, 240) * (Math.abs(dy) < 40 ? .008 : .0022)), e.clientX, e.clientY);
+    commit();
     if (!loose()) return hint();
     if ((e.shiftKey && !dx) || (!dx && roomY() <= 1)) { dx = dy; dy = 0; }
     pan(dx, dy);
   }, { passive: false });
   box.addEventListener('pointerdown', e => {
     gliding = false;
-    const b = box.getBoundingClientRect();
-    // Nhấn vào thanh trượt thì để trình duyệt lo.
-    if (e.clientX - b.left >= box.clientWidth || e.clientY - b.top >= box.clientHeight) return;
+    commit();
     if (!(e.button === 1 || (grab && e.button === 0)) || !loose()) return;
     e.preventDefault();
     box.setPointerCapture(e.pointerId);
@@ -330,10 +393,72 @@ function hand(f, box, { get, set, min, max, seat, rest, grab = true, dbl }) {
       if (performance.now() - when < 60 && Math.hypot(vx, vy) > .25) pan(vx * 190, vy * 190);
     };
   });
-  if (dbl) box.addEventListener('dblclick', e => { e.preventDefault(); zoomTo(Math.abs(get() - 1) > .04 ? 1 : dbl(), e.clientX, e.clientY); });
+  if (dbl) box.addEventListener('dblclick', e => { e.preventDefault(); zoomTo(Math.abs(seen() - 1) > .04 ? 1 : dbl(), e.clientX, e.clientY); });
   f.pan = (dx, dy) => { if (loose()) pan(dx * box.clientWidth * .3, dy * box.clientHeight * .3); };
   f.zoomKey = k => k === '0' ? zoomTo(1) : zoom(k === '-' ? 1 / 1.3 : 1.3);
-  return { zoom, zoomTo, glideTo, pan, land, mark, loose, get busy() { return zooming; } };
+  return { zoom, zoomTo, glideTo, pan, land, mark, loose, commit, get busy() { return zooming; } };
+}
+
+/**
+ * Bảng và tài liệu có hàng nghìn ô: đổi cỡ chữ ở mỗi khung hình thì trình duyệt phải xếp lại tất cả, rất khựng.
+ * Đang phóng thì card đồ hoạ co giãn hình đã vẽ, mã ở đây chỉ đặt điểm đầu và điểm cuối; đứng yên mới xếp lại
+ * đúng một lần cho chữ nét. side: 0 là nội dung nằm sát trái, .5 là nằm giữa. ink(): phần có hình và lề của nó.
+ * bars: các dải luôn đứng ở mép.
+ */
+function lens(box, wrap, flow, { side = 0, ink, tell, bars }) {
+  // Ghim ở góc xa nhất để vùng cuộn không co lại giữa chừng, làm nội dung nhảy.
+  const pin = el('i', { style: 'position:absolute;width:1px;height:1px;visibility:hidden' });
+  const o = { on: false };
+  let g, a, b, run = [], fx, fy, ax, ay;
+  const read = () => {
+    const m = box.getBoundingClientRect(), r = flow.getBoundingClientRect(), [i, pad] = ink(), q = i.getBoundingClientRect();
+    return { W: box.clientWidth, H: box.clientHeight, w: q.width + pad * 2, h: r.height, left: r.left - m.left, top: r.top - m.top, off: q.left - pad - r.left };
+  };
+  const seat = (g, k) => {
+    const w = g.w * k, h = g.h * k;
+    return { k, x: w <= g.W ? (g.W - w) * side : clamp(ax - fx * w, g.W - w, 0), y: h <= g.H ? 0 : clamp(ay - fy * h, g.H - h, 0) };
+  };
+  const put = (e, from, to) => {
+    e.style.transform = to;
+    run.push(e.animate([{ transform: from }, { transform: to }], { duration: 260, easing: 'cubic-bezier(.2,.75,.3,1)' }));
+  };
+  const at = v => `translate(${v.x - g.left - g.off * v.k}px, ${v.y - g.top}px) scale(${v.k})`;
+  o.glide = (z, goal, x, y) => {
+    if (!o.on) {
+      g = read();
+      g.z = z;
+      o.on = true;
+      a = b = { k: 1, x: g.left + g.off, y: g.top };
+      pin.style.left = box.scrollWidth - 1 + 'px'; pin.style.top = box.scrollHeight - 1 + 'px';
+      box.shadowRoot.append(pin);
+      wrap.style.transformOrigin = '0 0';
+      wrap.style.willChange = 'transform';
+      bars?.hold();
+    }
+    // Đang chạy dở thì đi tiếp từ đúng chỗ đang thấy.
+    const p = run[0]?.playState === 'running' ? run[0].effect.getComputedTiming().progress ?? 1 : 1, mid = (m, n) => m + (n - m) * p;
+    a = { k: mid(a.k, b.k), x: mid(a.x, b.x), y: mid(a.y, b.y) };
+    ax = x; ay = y; fx = (x - a.x) / (g.w * a.k || 1); fy = (y - a.y) / (g.h * a.k || 1);
+    b = seat(g, goal / g.z);
+    run.forEach(r => r.cancel());
+    run = [];
+    put(wrap, at(a), at(b));
+    bars?.move(a, b, put);
+    tell(goal);
+  };
+  o.drop = set => {
+    o.on = false;
+    run.forEach(r => r.cancel());
+    run = [];
+    wrap.style.transform = wrap.style.willChange = '';
+    bars?.free();
+    set();
+    pin.remove();
+    const n = read(), v = seat(n, 1);
+    box.scrollLeft += n.left + n.off - v.x;
+    box.scrollTop += n.top - v.y;
+  };
+  return o;
 }
 
 /** Nạp ảnh và giải mã ở luồng phụ, để ảnh lớn không làm khựng chuyển động. */
@@ -371,20 +496,15 @@ function board(f, base, sheets, { vector, paper, name, count, tail } = {}) {
   const quarter = () => ((turned % 4) + 4) % 4;
 
   const fits = () => {
-    const W = box.offsetWidth - 29, H = box.offsetHeight - 29, all = leaves.map(dims);
+    const W = box.offsetWidth - 21, H = box.offsetHeight - 21, all = leaves.map(dims);
     const w = Math.max(...all.map(d => d[0])), h = Math.max(...all.map(d => d[1]));
-    // Vừa ngang thì chừa chỗ cho thanh trượt dọc.
-    const a = W / w * h > H || !solo ? (W - 14) / w : W / w;
     // Ảnh nhỏ không bị kéo vỡ nét.
     const cap = vector ? 1e9 : Math.max(1 / dpr(), 220 / Math.max(w, h));
-    return { across: Math.min(a, cap), whole: Math.min(W / w, H / h, cap), slim: W / w > 0 && h / w > 1.7 && Math.min(W / w, H / h) * w < W * .42 };
+    return { across: Math.min(W / w, cap), whole: Math.min(W / w, H / h, cap), slim: W / w > 0 && h / w > 1.7 && Math.min(W / w, H / h) * w < W * .42 };
   };
   const paint = () => {
     s = fit * z;
     mat.style.setProperty('--s', s);
-    // Vừa trọn khung thì bỏ hẳn thanh trượt; để trình duyệt tự tính thì hai thanh giữ chỗ của nhau mãi.
-    const all = leaves.map(dims), tall = all.reduce((n, d) => n + d[1] * s + 14, 14);
-    box.style.overflow = Math.max(...all.map(d => d[0])) * s + 28 <= box.offsetWidth + .5 && tall <= box.offsetHeight + .5 && !tail ? 'hidden' : '';
     mat.classList.toggle('dots', !vector && s * dpr() >= 3);
     const v = fits(), off = Math.abs(z - 1) > .01;
     bar.zoom(vector ? s : s * dpr());
@@ -400,13 +520,14 @@ function board(f, base, sheets, { vector, paper, name, count, tail } = {}) {
   };
 
   // Bản đồ nhỏ: thấy cả ảnh và phần đang nhìn, kéo để đi tới chỗ khác.
-  const eye = el('i'), ink = el('canvas'), map = el('div', { class: 'map glass deep', title: L('Kéo để tới chỗ khác', 'Drag to move around') }, ink, eye);
+  const eye = el('i'), ink = el('canvas'), map = el('div', { class: 'map glass bend', title: L('Kéo để tới chỗ khác', 'Drag to move around') }, ink, eye);
   const sketch = () => {
     const l = leaves[0], img = l.img;
     if (!solo || !img) return;
     const [w, h] = dims(l), big = box.offsetHeight > 640 ? 168 : 116, k = big / Math.max(w, h), W = Math.max(26, w * k), H = Math.max(26, h * k), d = dpr();
     ink.width = W * d; ink.height = H * d;
     map.style.width = W + 'px'; map.style.height = H + 'px';
+    if (map.isConnected) glaze(map);
     const c = ink.getContext('2d'), q = quarter();
     c.translate(ink.width / 2, ink.height / 2);
     c.rotate(q * Math.PI / 2);
@@ -474,7 +595,7 @@ function board(f, base, sheets, { vector, paper, name, count, tail } = {}) {
       l.core.style.setProperty('--t', turned * 90 + 'deg');
       if (calm.matches || (!solo && !l.near)) return;
       const at = (a, k) => ({ transform: `translate(-50%, -50%) rotate(${a * 90}deg) scale(${k})` });
-      l.core.animate([at(from, old / s), at(turned, 1)], { duration: 460, easing: getComputedStyle(document.documentElement).getPropertyValue('--water') || 'ease-out' });
+      l.core.animate([at(from, old / s), at(turned, 1)], { duration: 460, easing: SOFT });
     });
     leaves.forEach(l => { l.fine?.img.remove(); l.fine = null; });
     sketch();
@@ -555,7 +676,7 @@ function board(f, base, sheets, { vector, paper, name, count, tail } = {}) {
 
   box.addEventListener('scroll', () => { look(); soon(130); }, { passive: true });
   f.stage.prepend(box);
-  if (solo) f.stage.append(map);
+  if (solo) { f.stage.append(map); glaze(map); }
   if (tail) mat.append(el('p', { class: 'cut' }, tail));
   shape();
   across ||= fits().slim;
@@ -607,7 +728,7 @@ async function picture(f, base, src, { vector, real, more, area } = {}) {
   let w = img.naturalWidth || 300, h = img.naturalHeight || 300;
   if (real && Math.max(...real) > Math.max(w, h)) {
     const flip = Math.abs(Math.log(real[0] / real[1] / (w / h))) > Math.abs(Math.log(real[1] / real[0] / (w / h)));
-    // Ảnh bị xoay theo thẻ EXIF thì vùng trên file không trùng vùng trên màn hình.
+    // Cỡ thật lệch hướng với ảnh đang hiện thì vùng trên file không trùng vùng trên màn hình.
     if (flip) { real = [real[1], real[0]]; area = null; }
     [w, h] = real;
   }
@@ -619,21 +740,23 @@ async function picture(f, base, src, { vector, real, more, area } = {}) {
 const stageW = f => Math.round(Math.max(f.stage.clientWidth, 500) * dpr());
 
 // ---------- Nội dung chữ và bảng: Word, Excel, PowerPoint ----------
-function scroller(f, base, { css = '', cls = '', label = true, min = .3, max = 6 } = {}) {
+function scroller(f, base, { css = '', cls = '', label = true, min = .3, max = 6, glass } = {}) {
   const box = el('div', { class: 'paper scrolls ' + cls, tabIndex: -1 });
   const root = box.attachShadow({ mode: 'open' });
   root.append(el('style', {}, PAPER + css));
   const flow = el('div', { class: 'flow' });
-  root.append(flow);
+  const wrap = el('div', {}, flow);
+  root.append(wrap);
   f.stage.prepend(box);
   let z = 1;
-  const s = { box, root, flow, fit: 1, onzoom: v => { flow.style.zoom = s.fit * v; }, get z() { return z; }, get room() { return box.offsetWidth - 14; }, tell: () => { s.onzoom(z); s.bar.zoom(z * s.fit); s.hand.mark(); } };
+  const s = { box, root, flow, fit: 1, onzoom: v => { flow.style.zoom = s.fit * v; }, get z() { return z; }, get room() { return box.offsetWidth; }, tell: () => { s.onzoom(z); s.bar.zoom(z * s.fit); s.hand.mark(); } };
   s.hand = hand(f, box, {
     get: () => z,
     set: v => { z = v; s.onzoom(z); s.bar.zoom(z * s.fit); },
     min: () => min, max: () => max,
     seat: (x, y) => s.leaf && [...flow.querySelectorAll(s.leaf)].find(l => y <= l.getBoundingClientRect().bottom + 8) || flow,
-    dbl: () => 2
+    dbl: () => 2,
+    lens: glass && lens(box, wrap, flow, { ...glass(s), tell: v => s.bar.zoom(v * s.fit) })
   });
   s.bar = tools(f, { zoom: s.hand.zoom, one: () => s.hand.zoomTo(1 / s.fit), fits: () => s.hand.zoomTo(1), label });
   s.bar.zoom(1);
@@ -656,6 +779,36 @@ function scroller(f, base, { css = '', cls = '', label = true, min = .3, max = 6
   };
   s.shown = () => { dropPoster(f, base); s.hand.land(); if (!calm.matches) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); };
   return s;
+}
+
+/** Hàng tên cột và cột số dòng của bảng: lúc đang phóng thì tách ra lớp riêng, trượt theo mép mà không phải vẽ lại bảng. */
+function bars(s) {
+  let host, top, left, nook;
+  return {
+    hold() {
+      const t = s.flow.querySelector('table');
+      if (!t?.tHead) return;
+      const at = t.getBoundingClientRect(), k = s.fit * s.z, all = [...t.tHead.rows[0].cells].map(c => [c, c.getBoundingClientRect()]), side = all[0][1].width;
+      const cell = (n, x, y, w, h) => el('b', { style: `left:${x}px;top:${y}px;width:${w + k}px;height:${h + k}px` }, n);
+      const strip = (...n) => el('div', {}, ...n);
+      host = el('div', { class: 'paper white strips' });
+      const rows = [...t.tBodies].flatMap(b => [...b.rows]).filter(r => r.cells[0]?.tagName === 'TH').map(r => [r.cells[0].textContent, r.getBoundingClientRect()]);
+      host.attachShadow({ mode: 'open' }).append(
+        el('style', {}, `div{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}b{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:${11 * k}px 'Segoe UI',sans-serif;color:#5d6b75;background:#f3f6f8;border:${k}px solid #dde3e7;white-space:nowrap}`),
+        left = strip(...rows.map(([n, r]) => cell(n, 0, r.top - at.top, side, r.height))),
+        top = strip(...all.slice(1).map(([c, r]) => cell(c.textContent, r.left - at.left, 0, r.width, r.height))),
+        nook = strip(cell('', 0, 0, side, all[0][1].height)));
+      s.box.after(host);
+      s.flow.classList.add('bare');
+    },
+    move(a, b, put) {
+      if (!host) return;
+      put(top, `translateX(${a.x}px) scale(${a.k})`, `translateX(${b.x}px) scale(${b.k})`);
+      put(left, `translateY(${a.y}px) scale(${a.k})`, `translateY(${b.y}px) scale(${b.k})`);
+      put(nook, `scale(${a.k})`, `scale(${b.k})`);
+    },
+    free() { host?.remove(); host = null; s.flow.classList.remove('bare'); }
+  };
 }
 
 /** Khung chữ (mã nguồn, văn bản, markdown): vẫn bôi đen để chép được, phóng to được. */
@@ -705,6 +858,8 @@ const VIEW = {
   async image(f, row, info, base) {
     const svg = info.ext === 'svg', render = w => url('render', { p: row.path, w, t: row.mtime });
     const big = { real: info.real, area: areaOf(row) };
+    // Ảnh nhiều điểm hơn hẳn khung nhìn: lấy bản vừa khung, phóng to tới đâu nét tới đó. Đưa nguyên cỡ vào thì card đồ hoạ khựng cả máy.
+    if (info.real && info.real[0] * info.real[1] > 6e6) return VIEW.render(f, row, info, base);
     if (info.size >= 45e6) return picture(f, base, render(3000), big);
     await picture(f, base, url('raw', { p: row.path, t: row.mtime }), { vector: svg }).catch(() => picture(f, base, render(3000), big));
   },
@@ -730,7 +885,7 @@ const VIEW = {
   async eps(f, row, info, base) {
     try { await VIEW.pdf(f, row, info, base); } catch (e) {
       if (!live(f)) return;
-      $$('.board,.tools,.map', f.stage).forEach(n => n.remove());
+      $$('.board,.map,.rail,.where', f.stage).forEach(n => n.remove());
       try { await VIEW.render(f, row, info, base); } catch { throw e; }
       f.addFacts([[L('Xem trước', 'Preview'), L('Ảnh nhỏ kèm sẵn', 'Embedded thumbnail')]]);
       note(e.message);
@@ -740,8 +895,9 @@ const VIEW = {
     const d = await api('sheet', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    const s = scroller(f, base, { css: SHEET, cls: 'white', label: false });
+    const s = scroller(f, base, { css: SHEET, cls: 'white', label: false, glass: s => ({ ink: () => [s.flow.querySelector('table') || s.flow, 0], bars: bars(s) }) });
     const put = v => {
+      s.hand.commit();
       s.flow.innerHTML = v.html;
       if (v.cut) s.flow.append(el('p', { class: 'cut' }, L('Bảng còn dài. Bấm Mở để xem hết.', 'The table goes on. Click Open to see it all.')));
       s.box.scrollTop = s.box.scrollLeft = 0;
@@ -749,6 +905,7 @@ const VIEW = {
     };
     // Bảng rộng thì thu lại cho thấy nhiều cột hơn, nhưng chữ vẫn phải đọc được.
     const fit = () => {
+      s.hand.commit();
       s.flow.style.zoom = 1;
       const t = s.flow.querySelector('table');
       s.fit = t ? Math.max(.68, Math.min(1, s.room / t.offsetWidth)) : 1;
@@ -758,7 +915,7 @@ const VIEW = {
     f.fit = fit;
     f.addFacts([[L('Trang tính', 'Sheets'), num(d.sheets.length)]], true);
     if (d.sheets.length > 1) {
-      const t = el('div', { class: 'tabs seg wide' }), wrap = el('div', { class: 'tabwrap' }, t), seg = segment(t, 9);
+      const t = el('div', { class: 'tabs' }), wrap = el('div', { class: 'tabwrap' }, t), seg = segment(t);
       d.sheets.forEach((n, i) => t.append(el('button', { onclick: async e => {
         const b = e.currentTarget;
         seg.pick(b);
@@ -779,7 +936,7 @@ const VIEW = {
     const d = await api('doc', { p: row.path });
     if (!live(f)) return;
     if (d.error) throw new Error(d.error);
-    const s = scroller(f, base, { css: DOC });
+    const s = scroller(f, base, { css: DOC, glass: s => ({ side: .5, ink: () => [s.flow.firstElementChild, 16 * s.fit * s.z] }) });
     s.flow.className = 'stack';
     for (const h of d.pages) {
       const l = el('div', { class: 'leaf page', style: `width:${d.width}px;min-height:${Math.min(d.height, 1400)}px;padding:${d.padding}` });
@@ -787,7 +944,7 @@ const VIEW = {
       s.flow.append(l);
     }
     parts(s.flow, row.path);
-    const fit = () => { s.fit = Math.min(1.25, (s.room - 10) / (d.width + 32)); s.tell(); };
+    const fit = () => { s.hand.commit(); s.fit = Math.min(1.25, (s.room - 10) / (d.width + 32)); s.tell(); };
     f.fit = fit;
     fit();
     s.track('.leaf', L('Trang', 'Page'));
@@ -826,7 +983,7 @@ const VIEW = {
     v.disablePictureInPicture = true;
     v.volume = .6;
     const box = el('div', { class: 'film' }, v);
-    v.onerror = () => { if (live(f)) { const i = el('img', { src: big, alt: '', draggable: false }); box.replaceChildren(i, el('p', { class: 'glass deep' }, L('Khung xem trước không phát được kiểu mã hoá của video này. Bấm Mở để xem bằng trình phát trên máy.', 'The preview cannot play this video format. Click Open to use your media player.'))); } };
+    v.onerror = () => { if (live(f)) { const i = el('img', { src: big, alt: '', draggable: false }); box.replaceChildren(i, el('p', {}, L('Khung xem trước không phát được kiểu mã hoá của video này. Bấm Mở để xem bằng trình phát trên máy.', 'The preview cannot play this video format. Click Open to use your media player.'))); } };
     await base?.ready;
     if (!live(f)) return;
     f.stage.prepend(box);
@@ -954,8 +1111,9 @@ const SHEET = `
   :where(.xl.grid) td{border:1px solid #e1e5e8}
   :where(.xl) td.n{text-align:right;font-variant-numeric:tabular-nums}
   .xl th{font:11px 'Segoe UI',sans-serif;color:#5d6b75;background:#f3f6f8;border:1px solid #dde3e7;padding:1px 4px;text-align:center;white-space:nowrap}
-  .xl thead th{position:sticky;top:0;z-index:2}
-  .xl tbody th{position:sticky;left:0;z-index:1;min-width:34px}
+  .xl thead th{position:sticky;top:-1px;z-index:2}
+  .xl tbody th{position:sticky;left:-1px;z-index:1;min-width:34px}
+  .bare .xl th{visibility:hidden}
   .cut{padding:14px 18px 60px;font:13px 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#4c5b66}`;
 const DOC = `
   .page{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.18;overflow-wrap:break-word}
@@ -1039,10 +1197,10 @@ export function full(on) {
   const a = pane.getBoundingClientRect();
   wide = on;
   document.body.classList.toggle('full', on);
-  const b = pane.getBoundingClientRect(), box = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   if (on && !cur) { const i = window.tn.list.cur; if (i >= 0) window.tn.list.go(i, { quiet: true }); }
-  if (calm.matches || !a.width || !b.width) return face?.fit?.();
-  document.body.classList.add('growing');
-  const k = pane.animate([{ position: 'fixed', ...box(a) }, { position: 'fixed', ...box(b) }], { duration: on ? 440 : 360, easing: on ? 'cubic-bezier(.2,1.05,.3,1)' : 'cubic-bezier(.3,.7,.2,1)' });
-  k.onfinish = () => { document.body.classList.remove('growing'); face?.fit?.(); };
+  face?.fit?.();
+  if (calm.matches || !a.width) return;
+  // Phóng ra từ chỗ thẻ đang đứng; chỉ đổi tỉ lệ và độ trong nên nội dung không phải vẽ lại từng khung hình.
+  if (on) pane.animate([{ transform: 'scale(.94)', opacity: 0, transformOrigin: `${a.left + a.width / 2}px ${a.top + a.height / 2}px` }, { transform: 'none', opacity: 1, transformOrigin: `${a.left + a.width / 2}px ${a.top + a.height / 2}px` }], { duration: 260, easing: SOFT });
+  else pane.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
 }

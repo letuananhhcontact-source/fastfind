@@ -1,4 +1,4 @@
-// Chuyển động của nước: lò xo, giọt nước chọn dòng, màu nền theo file, khung nổi.
+// Kính lỏng và chuyển động: lò xo, khúc xạ ở mép kính, miếng chọn, màu nền theo file, khung nổi.
 
 /** Chuyển động theo công tắc riêng của app, không theo Windows: nhiều máy tắt hiệu ứng của Windows chỉ để chạy nhẹ. */
 export const calm = { matches: false };
@@ -41,113 +41,114 @@ export function animate(f) {
   if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
 }
 
-export class Spring {
-  constructor(x = 0, k = 300, z = 0.86) { this.x = x; this.to = x; this.v = 0; this.k = k; this.z = z; }
-  step(dt) {
-    // Chia nhỏ bước để lò xo cứng vẫn ổn định ở màn hình chậm.
-    const n = Math.ceil(dt / 0.006), h = dt / n, c = 2 * this.z * Math.sqrt(this.k);
-    for (let i = 0; i < n; i++) {
-      this.v += (this.k * (this.to - this.x) - c * this.v) * h;
-      this.x += this.v * h;
-    }
-    if (Math.abs(this.to - this.x) < 0.08 && Math.abs(this.v) < 2) { this.x = this.to; this.v = 0; return false; }
-    return true;
+/** Lò xo kiểu macOS viết thành đường cong của trình duyệt, để card đồ hoạ tự chạy mà không cần mã lệnh ở từng khung hình. */
+function spring(z, n = 28) {
+  const w = 1, wd = w * Math.sqrt(1 - z * z), end = 6 / z, p = [];
+  for (let i = 0; i <= n; i++) {
+    const t = end * i / n;
+    p.push(i === n ? 1 : +(1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t))).toFixed(4));
   }
-  jump(x) { this.x = this.to = x; this.v = 0; }
+  return `linear(${p.join(',')})`;
 }
+export const SOFT = spring(.92), LIVELY = spring(.74);
+document.documentElement.style.setProperty('--soft', SOFT);
+document.documentElement.style.setProperty('--lively', LIVELY);
 
-// ---------- Giọt nước ----------
+// ---------- Kính lỏng ----------
+// Mép kính lồi bẻ cong những gì nằm dưới nó. Bản đồ khúc xạ tính theo định luật Snell cho mặt cong squircle:
+// kênh đỏ và xanh lá ghi độ lệch ngang, dọc của từng điểm; giữa mặt kính phẳng nên không lệch.
+const bent = new Map(), BEZEL = 14, DEPTH = 26;
+const curve = Array.from({ length: 65 }, (_, i) => {
+  const t = Math.max(.004, i / 64), f = x => Math.pow(1 - Math.pow(1 - x, 4), .25);
+  const tilt = Math.atan((f(Math.min(1, t + .001)) - f(t - .001)) / .002);
+  return Math.tan(tilt - Math.asin(Math.sin(tilt) / 1.5)) * (.35 + .65 * f(t));
+});
+const steepest = Math.max(...curve);
+
+function bend(w, h, r) {
+  const id = `bend-${w}-${h}-${r}`;
+  if (bent.has(id)) return id;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, edge = Math.min(BEZEL, w / 2, h / 2);
+  new Uint32Array(d.buffer).fill(0xff808080);
+  for (let y = 0; y < h; y++) {
+    const cy = y + .5 - h / 2, sy = Math.sign(cy), qy = Math.abs(cy) - h / 2 + r;
+    for (let x = 0; x < w; x++) {
+      // Dải giữa của hàng không chạm mép thì bỏ qua.
+      if (x === Math.ceil(r + edge) && qy < r - edge && w - x > r + edge) x = Math.floor(w - r - edge);
+      const cx = x + .5 - w / 2, sx = Math.sign(cx), qx = Math.abs(cx) - w / 2 + r;
+      const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)), deep = r - out - Math.min(Math.max(qx, qy), 0);
+      if (deep < 0 || deep >= edge) continue;
+      let nx, ny;
+      if (qx > 0 && qy > 0) { nx = qx / out; ny = qy / out; } else if (qx > qy) { nx = 1; ny = 0; } else { nx = 0; ny = 1; }
+      const m = curve[Math.round(deep / edge * 64)] / steepest * 127, i = (y * w + x) * 4;
+      d[i] = 128 - nx * sx * m; d[i + 1] = 128 - ny * sy * m;
+    }
+  }
+  g.putImageData(im, 0, 0);
+  const box = document.createElementNS(NS, 'svg');
+  box.setAttribute('class', 'defs'); box.setAttribute('width', 0); box.setAttribute('height', 0);
+  box.innerHTML = `<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}" color-interpolation-filters="sRGB">
+    <feComponentTransfer in="SourceGraphic" result="s"><feFuncA type="linear" slope="12"/></feComponentTransfer>
+    <feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/>
+    <feDisplacementMap in="s" in2="m" scale="${DEPTH}" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+  document.body.append(box);
+  bent.set(id, box);
+  if (bent.size > 36) { const [old, e] = bent.entries().next().value; bent.delete(old); e.remove(); }
+  return id;
+}
+/** Đặt mặt khúc xạ đúng cỡ cho một miếng kính. */
+export function glaze(e) {
+  const w = e.offsetWidth, h = e.offsetHeight;
+  const fits = w && h && w * h <= 130000;
+  e.classList.toggle('bent', !!fits);
+  if (e.cut === undefined) sizes.observe(e);
+  e.cut = w + 'x' + h;
+  if (!fits) return;
+  e.style.setProperty('--bend', `url(#${bend(w, h, Math.round(Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, w / 2, h / 2)))})`);
+}
+// Đang đổi cỡ thì tạm bỏ khúc xạ, chỉ mờ nền; đứng yên mới tính mặt kính mới.
+let resized = 0;
+const sizes = new ResizeObserver(all => {
+  const off = all.filter(({ target: e }) => e.cut !== e.offsetWidth + 'x' + e.offsetHeight);
+  if (!off.length) return;
+  for (const { target } of off) target.classList.remove('bent');
+  clearTimeout(resized);
+  resized = setTimeout(() => $$('.glass.bend').forEach(glaze), 90);
+});
+
+// ---------- Miếng chọn ----------
 const NS = 'http://www.w3.org/2000/svg';
-let ids = 0;
-
-/** Hình giọt nước trong khung l,t,r,b; càng bị kéo dài thì eo càng thắt lại. */
-export function dropPath(l, t, r, b, rad, wx, wy) {
-  const w = r - l, h = b - t;
-  const q = Math.max(0, Math.min(rad, w / 2, h / 2));
-  const cx = (l + r) / 2, cy = (t + b) / 2;
-  wx = Math.min(wx, w * 0.34); wy = Math.min(wy, h * 0.34);
-  const f = n => n.toFixed(1);
-  const p = (...a) => a.map(f).join(' ');
-  const kx = Math.max(0, w / 2 - q), ky = Math.max(0, h / 2 - q);
-  return `M${p(l + q, t)}C${p(l + q + kx * .55, t, cx - kx * .4, t + wy, cx, t + wy)}S${p(r - q - kx * .55, t, r - q, t)}` +
-    `Q${p(r, t, r, t + q)}C${p(r, t + q + ky * .55, r - wx, cy - ky * .4, r - wx, cy)}S${p(r, b - q - ky * .55, r, b - q)}` +
-    `Q${p(r, b, r - q, b)}C${p(r - q - kx * .55, b, cx + kx * .4, b - wy, cx, b - wy)}S${p(l + q + kx * .55, b, l + q, b)}` +
-    `Q${p(l, b, l, b - q)}C${p(l, b - q - ky * .55, l + wx, cy + ky * .4, l + wx, cy)}S${p(l, t + q + ky * .55, l, t + q)}` +
-    `Q${p(l, t, l + q, t)}Z`;
-}
-
-export class Drop {
-  /** host: phần tử chứa (position khác static). */
-  constructor(host, { radius = 12, cls = '' } = {}) {
-    this.radius = radius;
-    this.s = { l: new Spring(), t: new Spring(), r: new Spring(), b: new Spring() };
-    this.on = false;
-    const id = 'w' + ++ids;
-    this.svg = document.createElementNS(NS, 'svg');
-    this.svg.setAttribute('class', 'drop ' + cls);
-    this.svg.innerHTML = `<defs>
-      <linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="d1"/><stop offset=".5" class="d2"/><stop offset="1" class="d3"/></linearGradient>
-      <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="r1"/><stop offset=".3" class="r2"/><stop offset=".72" class="r2"/><stop offset="1" class="r3"/></linearGradient>
-    </defs><path class="body" fill="url(#${id}f)"/><path class="rim" fill="none" stroke="url(#${id}r)"/>`;
-    this.paths = this.svg.querySelectorAll('path');
-    this.offset = 0;
-    host.prepend(this.svg);
-    this.run = dt => this.step(dt);
-  }
-  to(rect, { instant = false } = {}) {
-    const { l, t, r, b } = this.s;
-    const [L, T, R, B] = [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h];
-    if (!this.on || instant || calm.matches) {
-      if (!this.on && !instant && !calm.matches) {
-        // Lần đầu: giọt nước rơi xuống giữa ô rồi loang ra.
-        const cx = L + Math.min(rect.w / 2, 40), cy = (T + B) / 2;
-        l.jump(cx - 2); r.jump(cx + 2); t.jump(cy - 2); b.jump(cy + 2);
-      } else { l.jump(L); t.jump(T); r.jump(R); b.jump(B); }
-      this.on = true;
-      this.svg.classList.add('on');
+/** Miếng chọn trượt tới chỗ mới. Đặt một lần rồi để card đồ hoạ chạy, nên máy bận vẫn không giật. */
+export class Thumb {
+  constructor(host, cls = '') { this.e = el('i', { class: 'thumb ' + cls }); host.prepend(this.e); }
+  to({ x, y, w, h }, { instant, ms = 300, ease = SOFT } = {}) {
+    const e = this.e, k = [x, y, w, h].join();
+    if (this.at === k) return;
+    const go = this.at && !instant && !calm.matches;
+    let from;
+    if (go) {
+      const m = new DOMMatrix(getComputedStyle(e).transform);
+      from = `translate(${m.e}px,${m.f}px) scale(${m.a * this.w / w},${m.d * this.h / h})`;
     }
-    // Mép đi trước cứng hơn mép theo sau nên giọt nước bị kéo dài khi di chuyển.
-    const lead = 560, lag = 190;
-    const dx = (L + R) / 2 - (l.x + r.x) / 2, dy = (T + B) / 2 - (t.x + b.x) / 2;
-    l.k = dx < -1 ? lead : dx > 1 ? lag : 380;
-    r.k = dx > 1 ? lead : dx < -1 ? lag : 380;
-    t.k = dy < -1 ? lead : dy > 1 ? lag : 380;
-    b.k = dy > 1 ? lead : dy < -1 ? lag : 380;
-    l.to = L; t.to = T; r.to = R; b.to = B;
-    this.w = rect.w; this.h = rect.h;
-    animate(this.run);
-    this.draw();
+    this.run?.cancel();
+    this.run = null;
+    this.at = k; this.w = w; this.h = h;
+    e.style.cssText = `width:${w}px;height:${h}px;transform:translate(${x}px,${y}px)`;
+    e.classList.add('on');
+    if (go) this.run = e.animate([{ transform: from }, { transform: `translate(${x}px,${y}px)` }], { duration: ms, easing: ease });
   }
-  step(dt) {
-    let on = false;
-    for (const k in this.s) on = this.s[k].step(dt) || on;
-    this.draw();
-    return on;
-  }
-  draw() {
-    const { l, t, r, b } = this.s;
-    const sx = Math.max(0, r.x - l.x - this.w), sy = Math.max(0, b.x - t.x - this.h);
-    // Sức căng mặt nước: kéo dài ra thì thân thon lại, góc tròn hẳn đi, eo thắt theo đúng một chiều.
-    const small = Math.min(this.w, this.h), pull = Math.min(1, (sx + sy) / (small * 1.1 + 40));
-    const thin = small * .07 * pull, ix = sy >= sx ? thin : 0, iy = sx > sy ? thin : 0;
-    const L = Math.min(l.x, r.x - 4) + ix, T = Math.min(t.x, b.x - 4) + iy, R = r.x - ix, B = b.x - iy;
-    const d = dropPath(L + .5, T + .5 + this.offset, R - .5, B - .5 + this.offset, this.radius + (Math.max(small * .42, this.radius) - this.radius) * pull,
-      sy >= sx ? Math.min(small * .3, sy * .2) : 0, sx > sy ? Math.min(small * .2, sx * .2) : 0);
-    this.paths[0].setAttribute('d', d);
-    this.paths[1].setAttribute('d', d);
-  }
-  /** Dịch theo cuộn trang mà không làm giọt nước đổi hình. */
-  shift(y) { if (y !== this.offset) { this.offset = y; if (this.on) this.draw(); } }
-  hide() { this.on = false; this.svg.classList.remove('on'); }
+  hide() { this.at = null; this.run?.cancel(); this.e.classList.remove('on'); }
 }
 
-/** Nhóm nút có một giọt nước chảy tới nút đang chọn. */
-export function segment(box, radius = 11) {
-  const d = new Drop(box, { radius, cls: 'thumb' });
+/** Nhóm nút có một miếng chọn trượt tới nút đang chọn. */
+export function segment(box) {
+  const d = new Thumb(box);
   let cur;
   const place = instant => {
     if (!cur?.isConnected || !cur.offsetWidth) return;
-    d.to({ x: cur.offsetLeft, y: cur.offsetTop, w: cur.offsetWidth, h: cur.offsetHeight }, { instant });
+    d.to({ x: cur.offsetLeft, y: cur.offsetTop, w: cur.offsetWidth, h: cur.offsetHeight }, { instant, ms: 420, ease: LIVELY });
   };
   new ResizeObserver(() => place(true)).observe(box);
   return {
@@ -155,8 +156,7 @@ export function segment(box, radius = 11) {
       for (const x of $$('button', box)) { x.setAttribute('aria-checked', x === b); x.setAttribute('role', 'radio'); }
       cur = b;
       place(instant);
-    },
-    none() { cur = null; d.hide(); for (const x of $$('button', box)) x.setAttribute('aria-checked', 'false'); }
+    }
   };
 }
 
@@ -204,14 +204,20 @@ export function seeThrough(img) {
     return n > 24;
   } catch { return false; }
 }
+const tides = $$('#page i');
+let top = 0, hue = '';
+/** Đổi màu nền: tô vào lớp đang ẩn rồi cho nó hiện dần, phần còn lại của trang không phải tính lại. */
 export function tint(c) {
-  const [a, b] = c || [[196, 72], [214, 66]];
-  const st = document.documentElement.style;
-  st.setProperty('--h1', a[0]); st.setProperty('--s1', a[1] + '%');
-  st.setProperty('--h2', b[0]); st.setProperty('--s2', b[1] + '%');
+  const [a, b] = c || [[212, 60], [228, 52]], k = [a, b].join();
+  if (k === hue) return;
+  hue = k;
+  const e = tides[top ^= 1];
+  e.style.cssText = `--h1:${a[0]};--s1:${a[1]}%;--h2:${b[0]};--s2:${b[1]}%`;
+  e.classList.add('on');
+  tides[top ^ 1].classList.remove('on');
 }
 
-// ---------- Khung nổi: nhỏ ra từ nút bấm như một giọt nước ----------
+// ---------- Khung nổi: mở ra từ nút bấm ----------
 let open;
 export function closeFloat() {
   if (!open) return;
@@ -219,9 +225,8 @@ export function closeFloat() {
   open = null;
   f.anchor?.classList?.remove('held');
   if (document.activeElement === f.anchor) f.anchor.blur();
-  document.documentElement.classList.remove('floating');
   f.box.classList.add('out');
-  setTimeout(() => f.box.remove(), calm.matches ? 0 : 200);
+  setTimeout(() => f.box.remove(), calm.matches ? 0 : 150);
   f.closed?.();
 }
 /** anchor: nút bấm, hoặc {x, y} cho menu chuột phải. */
@@ -229,7 +234,7 @@ export function float(anchor, content, { cls = '', closed } = {}) {
   const same = open && open.anchor === anchor && anchor.nodeType;
   closeFloat();
   if (same) return null;
-  const box = el('div', { class: 'glass deep pop ' + cls });
+  const box = el('div', { class: 'glass bend pop ' + cls });
   box.append(content);
   $('#float').append(box);
   const a = anchor.nodeType ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y, width: 0 };
@@ -243,9 +248,9 @@ export function float(anchor, content, { cls = '', closed } = {}) {
   box.style.top = y + 'px';
   box.style.maxHeight = H - y - 12 + 'px';
   box.style.transformOrigin = `${a.left + a.width / 2 - x}px ${up ? h : 0}px`;
+  glaze(box);
   open = { box, anchor, closed };
   if (anchor.nodeType) anchor.classList.add('held');
-  document.documentElement.classList.add('floating');
   return box;
 }
 export const floating = () => !!open;

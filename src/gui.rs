@@ -2,6 +2,8 @@
 #![windows_subsystem = "windows"]
 #![allow(unsafe_op_in_unsafe_fn)]
 
+#[path = "app/drag.rs"]
+mod drag;
 #[path = "app/shell.rs"]
 mod shell;
 
@@ -210,7 +212,8 @@ unsafe fn run(hidden: bool, class: *const u16) {
         0,
         class,
         w!("FastFind"),
-        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        // Không có WS_SYSMENU: nếu có, Windows vẽ thêm bộ nút của nó phía sau lớp kính, thành hai bộ chồng nhau.
+        (WS_OVERLAPPEDWINDOW & !WS_SYSMENU) | WS_CLIPCHILDREN,
         area.left + (sw - w) / 2,
         area.top + (sh - h) / 2,
         w,
@@ -508,7 +511,8 @@ unsafe fn task(a: &App, v: &Value) {
         "copy" => shell::copy(h, &paths(), true),
         "copypath" => shell::copy(h, &paths(), false),
         "drag" => {
-            shell::drag(h, &paths());
+            let rows: Vec<usize> = v["rows"].as_array().into_iter().flatten().filter_map(|r| r.as_u64().map(|r| r as usize)).take(20_000).collect();
+            drag::out(h, &a.server.files(v["seq"].as_u64().unwrap_or(0), &rows), &v["ghost"]);
             js(a, "tn.dragged()");
         }
         "explorer" => shell::explorer_menu(h, &paths()),
@@ -552,6 +556,7 @@ unsafe fn task(a: &App, v: &Value) {
             DestroyWindow(a.win);
         }
         "ready" => {
+            drag::accept(h);
             js(a, &format!("tn.state({})", json!({"max": IsZoomed(a.win) != 0})));
         }
         _ => {}

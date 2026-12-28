@@ -1,246 +1,232 @@
-/* FastFind: mặt nước trong trên nền kính của Windows.
-   Màu nhấn (--h1, --h2) lấy từ chính file đang xem, nên không có màu cố định nào ngoài mực chữ. */
-@property --h1 { syntax: '<number>'; inherits: true; initial-value: 196 }
-@property --h2 { syntax: '<number>'; inherits: true; initial-value: 214 }
-@property --s1 { syntax: '<percentage>'; inherits: true; initial-value: 72% }
-@property --s2 { syntax: '<percentage>'; inherits: true; initial-value: 66% }
-
+/* FastFind: kính lỏng theo macOS. Kính chỉ dùng cho lớp điều khiển (thanh bên, thanh công cụ, menu);
+   nội dung nằm phẳng bên dưới. Góc lồng nhau luôn đồng tâm: bán kính trong = bán kính ngoài - khoảng đệm. */
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#10222e, #eef6fa);
-  --ink2: light-dark(rgb(16 34 46/.72), rgb(222 238 246/.74));
-  --ink3: light-dark(rgb(16 34 46/.58), rgb(222 238 246/.56));
-  --base: light-dark(rgb(236 243 247/.74), rgb(20 28 35/.70));
-  --g1: light-dark(rgb(255 255 255/.72), rgb(255 255 255/.115));
-  --g2: light-dark(rgb(255 255 255/.44), rgb(255 255 255/.05));
-  --r1: light-dark(#fff, rgb(255 255 255/.62));
-  --r2: light-dark(rgb(60 90 110/.14), rgb(255 255 255/.09));
-  --r3: light-dark(rgb(255 255 255/.95), rgb(255 255 255/.34));
-  --line: light-dark(rgb(16 34 46/.1), rgb(255 255 255/.09));
-  --hover: light-dark(rgb(255 255 255/.5), rgb(255 255 255/.065));
-  --drop: light-dark(rgb(30 60 80/.16), rgb(0 8 16/.38));
-  --accent: light-dark(hsl(var(--h1) var(--s1) 34%), hsl(var(--h1) var(--s1) 70%));
-  --fill: light-dark(hsl(var(--h1) var(--s1) 36%), hsl(var(--h1) var(--s1) 40%));
-  /* Nhịp của nước: vọt nhẹ quá đích rồi lắng lại. */
-  --water: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.700%, 1.017, 1.067, 1.092 24%, 1.098 26%, 1.086 29%, 1.02 38%, .998 44%, .991 50%, .998 64%, 1.001 78%, 1);
-  --glide: cubic-bezier(.22, 1, .3, 1);
-  transition: --h1 .9s ease, --h2 .9s ease, --s1 .9s ease, --s2 .9s ease;
+  --ink: light-dark(#1d1d1f, #f5f5f7);
+  --ink2: light-dark(rgb(29 29 31/.72), rgb(235 235 245/.72));
+  --ink3: light-dark(rgb(29 29 31/.58), rgb(235 235 245/.55));
+  --page: light-dark(#f8f8fa, #1d1e22);
+  --side: light-dark(rgb(252 252 254/.74), rgb(38 40 46/.62));
+  --solid: light-dark(rgb(250 250 252), rgb(33 35 40));
+  --glass: light-dark(linear-gradient(rgb(255 255 255/.62), rgb(255 255 255/.4)), linear-gradient(rgb(255 255 255/.11), rgb(255 255 255/.055)));
+  --glow: light-dark(#fff, rgb(255 255 255/.5));
+  --rim: light-dark(rgb(0 0 0/.09), rgb(255 255 255/.1));
+  --glint: light-dark(rgb(255 255 255/.95), rgb(255 255 255/.26));
+  --cast: light-dark(rgb(20 30 50/.16), rgb(0 0 0/.42));
+  --line: light-dark(rgb(0 0 0/.09), rgb(255 255 255/.1));
+  --hover: light-dark(rgb(0 0 0/.05), rgb(255 255 255/.075));
+  --pick: light-dark(rgb(0 0 0/.085), rgb(255 255 255/.15));
+  --well: light-dark(rgb(0 0 0/.05), rgb(0 0 0/.26));
+  --accent: light-dark(#0062d1, #58a8ff);
+  --fill: light-dark(#0a6fe8, #0b67d8);
+  --mix: 22%;
+  --quick: cubic-bezier(.25, .8, .3, 1);
 }
 * { box-sizing: border-box; margin: 0 }
 html, body { height: 100%; overflow: hidden; background: transparent }
-body {
-  font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', sans-serif; color: var(--ink);
-  background: var(--base); user-select: none; -webkit-font-smoothing: antialiased;
-}
+body { font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', sans-serif; color: var(--ink); user-select: none }
 button, input { font: inherit; color: inherit; border: 0; background: none; padding: 0; outline: 0 }
 button { cursor: default }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
 [hidden] { display: none !important }
 .defs { position: absolute }
 .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
 kbd { font: inherit; font-size: 11.5px; color: var(--ink3) }
 
-/* ---------- Nền nước ---------- */
-#tide { position: fixed; inset: 0; overflow: hidden; pointer-events: none }
-#tide i { position: absolute; border-radius: 50%; opacity: .5 }
-#tide i:nth-child(1) { width: 78vw; height: 78vw; right: -22vw; top: -34vw; background: radial-gradient(closest-side, light-dark(hsl(var(--h1) var(--s1) 72%/ .62), hsl(var(--h1) var(--s1) 38%/ .62)), transparent) }
-#tide i:nth-child(2) { width: 70vw; height: 70vw; left: -26vw; bottom: -44vw; background: radial-gradient(closest-side, light-dark(hsl(var(--h2) var(--s2) 76%/ .55), hsl(var(--h2) var(--s2) 34%/ .55)), transparent) }
+/* ---------- Nền ---------- */
+/* Nền đục, chừa một lỗ đúng hình thanh bên: kính của Windows chỉ lộ ra ở đó, như Finder.
+   Hai lớp màu theo file thay nhau hiện. Màu pha sẵn, không trong suốt, nên không bị vân. */
+/* Cửa sổ không được chọn thì Windows tắt kính, để lại nền xám: thanh bên chuyển sang màu đặc. */
+.idle { --side: light-dark(#ededf1, #2a2c32) }
+#page { position: fixed; inset: 0; background: var(--page); clip-path: shape(evenodd from 0 0, hline to 100%, vline to 100%, hline to 0, close, move to 26px 8px, hline to 194px, arc to 212px 26px of 18px cw, vline to calc(100% - 26px), arc to 194px calc(100% - 8px) of 18px cw, hline to 26px, arc to 8px calc(100% - 26px) of 18px cw, vline to 26px, arc to 26px 8px of 18px cw, close) }
+.noside #page { clip-path: none }
+#page i { position: absolute; inset: 0; opacity: 0; transition: opacity .7s; --h1: 212; --s1: 60%; --h2: 228; --s2: 52%;
+  background: linear-gradient(62deg, color-mix(in srgb, hsl(var(--h2) var(--s2) 50%) var(--mix), var(--page)), var(--page) 42%, var(--page) 58%, color-mix(in srgb, hsl(var(--h1) var(--s1) 50%) var(--mix), var(--page))) }
+#page i.on { opacity: 1 }
 
 /* ---------- Kính ---------- */
-.glass { position: relative; border-radius: 14px; background: linear-gradient(180deg, var(--g1), var(--g2)); box-shadow: 0 1px 1px light-dark(rgb(20 50 70/.05), transparent), 0 6px 18px -10px var(--drop) }
+.glass { position: relative; border-radius: 19px; background: var(--glass); box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0/.06), rgb(0 0 0/.35)), 0 6px 20px -8px var(--cast) }
 .glass::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
-  background: linear-gradient(140deg, var(--r1), var(--r2) 28%, var(--r2) 70%, var(--r3));
+  background: linear-gradient(155deg, var(--glow), var(--rim) 26%, var(--rim) 72%, var(--glint));
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.glass.deep { box-shadow: inset 0 14px 24px -20px var(--r1), inset 0 -18px 30px -26px var(--r3), 0 18px 44px -20px var(--drop), 0 2px 6px -2px var(--drop) }
+/* --bend là mặt khúc xạ đúng cỡ từng miếng, do water.js đặt; miếng quá lớn thì chỉ mờ nền. */
+.glass.bend { --frost: blur(3px) saturate(1.5); backdrop-filter: var(--frost) url(#solid) } .glass.bent { backdrop-filter: var(--frost) var(--bend) }
+.thumb { position: absolute; left: 0; top: 0; border-radius: 15px; background: var(--pick); transform-origin: 0 0; pointer-events: none; opacity: 0 }
+.thumb.on { opacity: 1 }
 
 /* ---------- Khung chính ---------- */
-#app { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 11px; transition: opacity .3s var(--glide), transform .42s var(--glide) }
-.asleep #app { opacity: 0; transform: scale(.982) translateY(8px); transition: opacity .15s, transform .17s ease-in }
+#app { position: fixed; inset: 0; transition: opacity .22s var(--quick), transform .32s var(--quick) }
+.asleep #app, .asleep #lights { opacity: 0 }
+.asleep #app { transform: scale(.985); transition: opacity .14s, transform .16s ease-in }
+#main { position: absolute; inset: 0 0 0 220px }
+.noside #main { left: 0 }
 #grip-top { position: fixed; inset: 0 0 auto; height: 4px; z-index: 90; cursor: ns-resize; app-region: no-drag }
 .max #grip-top { display: none }
 
-#bar { display: flex; align-items: center; gap: 8px; app-region: drag; height: 42px; flex: none }
-#bar > :not(#logo) { app-region: no-drag }
-#logo { width: 30px; height: 30px; margin: 0 4px 0 4px }
-#field { flex: 1 1 320px; min-width: 200px; height: 42px; display: flex; align-items: center; gap: 9px; padding: 0 8px 0 14px; border-radius: 21px; cursor: text; margin-right: auto; max-width: 760px }
+/* Ba nút cửa sổ */
+#lights { position: fixed; left: 15px; top: 17px; z-index: 50; display: flex; app-region: no-drag }
+#lights button { width: 21px; height: 21px; display: grid; place-items: center }
+#lights svg { width: 13px; height: 13px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 .5px rgb(0 0 0/.18); fill: none; stroke: rgb(0 0 0/.62); stroke-width: 1.300; stroke-linecap: round }
+#lights path { opacity: 0 } #lights:hover path, #lights button:focus-visible path { opacity: 1 }
+#lights button:active svg { filter: brightness(.82) }
+#lights [data-op=close] { --c: #ff5f57 } #lights [data-op=min] { --c: #febc2e } #lights [data-op=max] { --c: #28c840 }
+.idle #lights:not(:hover) button { --c: light-dark(#d3d3d6, #55575d) }
+
+/* Thanh bên */
+#side { position: absolute; left: 8px; top: 8px; bottom: 8px; width: 204px; z-index: 30; display: flex; flex-direction: column; padding: 44px 8px 8px; border-radius: 18px; background: var(--side) }
+.noside #side { visibility: hidden }
+.noside.peek #side { visibility: visible; background: var(--solid) }
+#side .handle { position: absolute; inset: 0 0 auto; height: 42px; app-region: drag }
+#side button { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; flex: none; padding: 0 9px 0 8px; border-radius: 10px; text-align: left; white-space: nowrap }
+#side .i { color: var(--accent) }
+#side button:hover { background: var(--hover) }
+#side button:active { background: var(--pick) }
+#kinds { position: relative; display: flex; flex-direction: column; flex: none } #kinds .thumb { border-radius: 10px } #kinds button[aria-checked=true] { background: none; font-weight: 600 }
+#places { font: 600 11.5px/1 'Segoe UI Variable Text', 'Segoe UI', sans-serif; color: var(--ink3); padding: 18px 8px 8px }
+#drives { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none }
+.dv b { font-weight: 400; flex: 0 1 auto; min-width: 22px; overflow: hidden; text-overflow: ellipsis } .dl { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink2) } .dn { margin-left: auto; color: var(--ink3); font-size: 12px; font-variant-numeric: tabular-nums }
+#side .dv.sel { background: var(--pick) } .dv.sel b { font-weight: 600 }
+.dv[data-state=offline] > * { opacity: .6 } #side .dv.add, #side .dv.add .i { color: var(--ink2) }
+.dv .i { position: relative } [data-state=scanning] .i { animation: pulse 1s ease-in-out infinite alternate } @keyframes pulse { to { opacity: .3 } }
+
+/* Thanh công cụ */
+#bar { position: absolute; left: 0; right: 8px; top: 0; height: 54px; padding-top: 8px; z-index: 10; display: flex; gap: 8px; app-region: drag; pointer-events: none }
+#bar > * { app-region: no-drag; pointer-events: auto; height: 38px; flex: none }
+.noside #bar { left: 88px }
+.grp { display: flex; align-items: center; padding: 4px }
+.grp button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; min-width: 34px; padding: 0 8px; border-radius: 15px; white-space: nowrap; transition: background-color .12s }
+.grp button:hover { background: var(--hover) } .grp button:active, .grp button.held { background: var(--pick) }
+#views button[aria-checked=true] { background: none } #views button:not([aria-checked=true]) .i { color: var(--ink2) }
+.grp .has { color: var(--accent) } #toggle.sel .i { color: var(--accent) } #sort { padding-right: 11px } #filter span:not(:empty) { padding-right: 3px }
+#bar > #field { flex: 1 1 260px; min-width: 180px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 13px; cursor: text }
 #field > .i { color: var(--ink2) }
-#field input { flex: 1; min-width: 40px; height: 100%; font-size: 15px; user-select: text; caret-color: var(--accent) }
-#field input::placeholder { color: var(--ink3) }
-#field input:focus-visible { outline: 0 }
-#field::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1.500px var(--accent), 0 0 22px -4px var(--accent); opacity: 0; transition: opacity .25s }
-#field:focus-within::after { opacity: .62 }
-#field.busy > .i { animation: bob .9s ease-in-out infinite alternate }
-@keyframes bob { from { transform: translate(-1.500px, 1px) rotate(-8deg) } to { transform: translate(2px, -1px) rotate(10deg) } }
-#scope { display: flex; align-items: center; gap: 3px; max-width: 220px; height: 27px; padding: 0 4px 0 11px; border-radius: 14px; background: var(--fill); color: #fff; font-size: 12.500px; white-space: nowrap; overflow: hidden; animation: well .5s var(--water) }
-#scope button { width: 20px; height: 20px; display: grid; place-items: center } #scope .i { width: 14px; height: 14px }
-@keyframes well { from { transform: scale(.4); opacity: 0 } }
-.ghost { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2) }
-.ghost:hover { background: var(--hover); color: var(--ink) }
+#field input { flex: 1; min-width: 40px; height: 100%; font-size: 14.500px; user-select: text; caret-color: var(--accent) }
+#field input::placeholder { color: var(--ink3) } #field input:focus-visible { outline: 0 }
+#field::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 2px var(--accent); opacity: 0; transition: opacity .15s }
+#field:focus-within::after { opacity: .5 }
+#field.busy > .i { animation: pulse .5s ease-in-out infinite alternate }
+#count { flex: none; padding-right: 7px; color: var(--ink3); font-size: 12.500px; white-space: nowrap; font-variant-numeric: tabular-nums } #count.picked { color: var(--accent) }
+#scope { display: flex; align-items: center; gap: 2px; max-width: 200px; height: 26px; padding: 0 3px 0 10px; border-radius: 13px; background: var(--fill); color: #fff; font-size: 12.500px; white-space: nowrap; overflow: hidden; flex: none }
+#scope button { width: 20px; height: 20px; display: grid; place-items: center } #scope .i { width: 13px; height: 13px }
+#clear { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink2) } #clear:hover { background: var(--pick); color: var(--ink) } #clear .i { width: 16px; height: 16px }
 
-.pill { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px 0 11px; border-radius: 18px; white-space: nowrap; transition: transform .45s var(--water), background-color .2s, color .2s }
-.pill.round { width: 36px; padding: 0; flex: none }
-.pill:active { transform: scale(.94); transition-duration: .1s }
-.pill:hover, .dv:hover { background-color: var(--hover) }
-.pill.has, .pill.sel, .pill.held { color: var(--accent) }
-.pill.main { background: var(--fill); color: #fff; padding: 0 16px 0 12px }
-.pill.main:hover { background: light-dark(hsl(var(--h1) var(--s1) 31%), hsl(var(--h1) var(--s1) 45%)) }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px 0 11px; border-radius: 16px; white-space: nowrap; background: var(--pick) }
+.pill:hover { background: light-dark(rgb(0 0 0/.13), rgb(255 255 255/.21)) } .pill:active { filter: brightness(.88) }
+.pill.main { background: var(--fill); color: #fff } .pill.main:hover { background: light-dark(#0862cf, #1976ea) }
 
-.seg { position: relative; display: flex; align-items: center; padding: 3px; border-radius: 18px; height: 36px }
-.seg button { position: relative; z-index: 2; height: 30px; min-width: 34px; display: grid; place-items: center; border-radius: 15px; color: var(--ink2); transition: color .25s }
-.seg button:hover, .seg button[aria-checked=true] { color: var(--ink) }
-.seg.wide button { padding: 0 13px; white-space: nowrap }
-
-#caption { display: flex; margin: -10px -12px 0 4px; align-self: flex-start }
-#caption button { width: 42px; height: 34px; display: grid; place-items: center; color: var(--ink2); transition: background-color .15s }
-#caption button:hover { background: var(--hover); color: var(--ink) }
-#caption button:last-child:hover { background: #c42b1c; color: #fff }
-#caption .i { width: 17px; height: 17px; stroke-width: 1.300 }
-
-#kinds { display: flex; align-items: center; height: 32px; flex: none; gap: 14px; margin: -1px 0 }
-#kinds .seg { height: 32px; padding: 0; margin-left: -2px }
-#chosen { color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-#count { margin-left: auto; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 4px }
-#count b { font-weight: 600; color: var(--ink) }
-
-/* ---------- Giọt nước chọn ---------- */
-.drop { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: 0; transition: opacity .2s; filter: drop-shadow(0 5px 9px var(--drop)) }
-.drop.on { opacity: 1 }
-.drop .d1 { stop-color: light-dark(rgb(255 255 255/.98), hsl(var(--h1) 60% 92%/.28)) }
-.drop .d2 { stop-color: light-dark(rgb(255 255 255/.7), hsl(var(--h1) 60% 84%/.11)) }
-.drop .d3 { stop-color: light-dark(hsl(var(--h1) 80% 92%/.95), hsl(var(--h1) 70% 82%/.24)) }
-.drop .r1 { stop-color: light-dark(#fff, rgb(255 255 255/.85)) }
-.drop .r2 { stop-color: light-dark(hsl(var(--h1) 40% 50%/.3), rgb(255 255 255/.13)) }
-.drop .r3 { stop-color: light-dark(hsl(var(--h1) 70% 55%/.5), rgb(255 255 255/.6)) }
-.drop .rim { stroke-width: 1.100 }
-
-/* ---------- Danh sách ---------- */
-#body { flex: 1; min-height: 0; display: flex }
-#list { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; container: list/inline-size }
-#view { flex: 1; min-height: 0; position: relative; overflow: hidden; outline: 0; border-radius: 14px;
-  mask: linear-gradient(transparent, #000 7px, #000 calc(100% - 12px), transparent) }
-#items { position: absolute; inset: 0; will-change: transform; z-index: 1 }
-#head, #items { --mod: 118px; --cre: 118px; --typ: 104px; --siz: 92px }
-#head { display: none; height: 28px; align-items: center; margin: 0 8px; padding: 0 12px 0 52px; color: var(--ink3); border-bottom: 1px solid var(--line); flex: none }
-[data-view=details] #head { display: flex }
+/* ---------- Danh sách: cuộn bên dưới thanh công cụ ---------- */
+#body { position: absolute; inset: 0; display: flex }
+#list { flex: 1 1 0; min-width: 0; position: relative; container: list/inline-size; --top: 56px }
+#list[data-view=details] { --top: 86px }
+#view { position: absolute; inset: 0; overflow: hidden; outline: 0 }
+#items { position: absolute; inset: 0; will-change: transform }
+/* Dòng chữ trôi lên dưới thanh công cụ thì nhoè hẳn, không còn chữ nào chen giữa các nút. */
+#edge { position: absolute; inset: 0 0 auto; height: 84px; pointer-events: none; background: color-mix(in srgb, var(--page) 62%, transparent); backdrop-filter: blur(18px) saturate(1.3) }
+#list:not([data-view=details]) #edge { height: 66px; mask: linear-gradient(#000 46px, transparent) }
+#list { --mod: 112px; --cre: 112px; --typ: 96px; --siz: 80px }
+#head { display: none; position: absolute; left: 8px; right: 14px; top: 56px; height: 28px; align-items: center; padding: 0 12px 0 50px; color: var(--ink3); border-bottom: 1px solid var(--line) }
+[data-view=details] > #head { display: flex }
 .hc { display: flex; align-items: center; min-width: 0; height: 100% }
-.hc.c0 { flex: 1 } .hc.c1 { width: var(--mod) } .hc.c2 { width: var(--cre) } .hc.c3 { width: var(--typ) } .hc.c4 { width: var(--siz); justify-content: flex-end; order: 9 } .hc.c4 .hs { flex-direction: row-reverse }
+.hc.c0 { flex: 1 } .hc.c1 { width: var(--mod) } .hc.c2 { width: var(--cre) } .hc.c3 { width: var(--typ) } .hc.c4 { width: var(--siz); flex-direction: row-reverse; order: 9 } .hc.c4 .hs { flex-direction: row-reverse }
 .hs { display: flex; align-items: center; gap: 2px; height: 22px; font-size: 12px; white-space: nowrap; border-radius: 6px }
-.hs .i { width: 13px; height: 13px; opacity: 0; transition: transform .4s var(--water), opacity .2s; transform: rotate(180deg) scale(.6) }
-.hc.sorted .hs { color: var(--ink) } .hc.sorted .hs .i { opacity: 1; transform: rotate(180deg) } .hc.sorted.desc .hs .i { transform: none }
+.hs .i { width: 12px; height: 12px; display: none; transform: rotate(180deg) } .hc.sorted .hs { color: var(--ink); font-weight: 600 } .hc.sorted .hs .i { display: block } .hc.sorted.desc .hs .i { transform: none }
 .hs:hover { color: var(--ink) }
-.hf { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 7px; opacity: 0; transition: opacity .15s }
+.hf { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 6px; opacity: 0 }
 .hf .i { width: 14px; height: 14px } .hc:hover .hf, .hf.has, .hf.held, .hf:focus-visible { opacity: 1 } .hf:hover { background: var(--hover) } .hf.has { color: var(--accent) }
 
-.it { position: absolute; left: 0; top: 0; border-radius: 12px; transform-origin: 50% 50% }
-.it::after { content: ''; position: absolute; inset: 1px; border-radius: 11px; pointer-events: none; box-shadow: inset 0 0 0 1.500px var(--accent, var(--ink2)); opacity: 0; transform: scale(.97); transition: opacity .2s, transform .4s var(--water) }
-.it.peek::after { opacity: .75; transform: none }
-.it::before { content: ''; position: absolute; inset: 1px; border-radius: 12px; background: var(--hover); opacity: 0; transition: opacity .16s }
-.it:hover::before { opacity: 1 } .it.cur::before { opacity: 0 }
-.it.on::before { opacity: 1; background: light-dark(hsl(var(--h1) 60% 45%/.16), hsl(var(--h1) 60% 70%/.17)) }
-.ic { position: absolute; left: 14px; top: 9px; width: 28px; height: 28px; display: grid; grid-template: 100%/100%; place-items: center }
-.ic img { max-width: 100%; max-height: 100%; display: block }
-.ic img:not([src]) { visibility: hidden }
-.photo img { border-radius: 7px; box-shadow: 0 1px 2px rgb(0 20 40/.3), 0 5px 12px -5px rgb(0 20 40/.45) }
-[data-view=details] .photo { left: 10px; top: 5px; width: 36px; height: 36px } [data-view=details] .photo img { border-radius: 6px }
-.tx { position: absolute; left: 52px; right: var(--tx, 440px); top: 5px }
+.pickd { border-radius: 10px; background: var(--fill) } .idle .pickd { background: light-dark(#c9cbd1, #4b4e56) }
+.it { position: absolute; left: 0; top: 0; width: var(--rw); height: var(--rh); border-radius: 10px; transition: color .1s }
+.it::before { content: ''; position: absolute; inset: 0; border-radius: 10px; background: var(--hover); opacity: 0 }
+.it:hover::before, .it.peek::before { opacity: 1 } .it.cur::before { opacity: 0 }
+.it.on:not(.cur)::before { opacity: 1; background: var(--fill) }
+.it.cur, .it.on { color: #fff; --ink2: rgb(255 255 255/.88); --ink3: rgb(255 255 255/.8); --accent: #fff } .idle :is(.it.cur, .it.on) { color: inherit; --ink2: inherit; --ink3: inherit; --accent: inherit }
+.ic { position: absolute; left: 12px; top: 8px; width: 28px; height: 28px; display: grid; grid-template: 100%/100%; place-items: center }
+.ic img { max-width: 100%; max-height: 100%; display: block } .ic img:not([src]) { visibility: hidden }
+.photo img { border-radius: 5px; box-shadow: 0 0 0 .5px rgb(0 0 0/.25), 0 2px 5px rgb(0 0 0/.22) }
+[data-view=details] .photo { left: 9px; top: 5px; width: 34px; height: 34px }
+.tx { position: absolute; left: 50px; right: var(--tx, 420px); top: 4px }
 .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.500px; line-height: 19px }
 .nm b { font-weight: 650; color: var(--accent) }
 .pt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.500px; line-height: 16px; color: var(--ink3) }
-.c { position: absolute; top: 0; padding-right: 10px; line-height: 45px; font-size: 12.500px; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; transition: opacity .2s }
+.c { position: absolute; top: 0; padding-right: 10px; line-height: 44px; font-size: 12.500px; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis }
 .c4 { padding: 0; right: 12px; width: var(--siz); text-align: right }
 .c3 { right: calc(12px + var(--siz)); width: var(--typ) }
 .c2 { right: calc(12px + var(--siz) + var(--typ)); width: var(--cre) }
 .c1 { right: calc(12px + var(--siz) + var(--typ) + var(--cre)); width: var(--mod) }
-.wait .tx::before { content: ''; display: block; width: 46%; height: 9px; margin-top: 12px; border-radius: 5px; background: var(--hover) }
-@container list (width < 800px) { #head, #items { --cre: 0px } .c2 { display: none !important } .tx { --tx: 330px } }
-@container list (width < 640px) { #head, #items { --typ: 0px } .c3 { display: none !important } .tx { --tx: 226px } }
-@container list (width < 470px) { #head, #items { --mod: 0px } .c1 { display: none !important } .tx { --tx: 108px } }
+.blank .tx::before { content: ''; display: block; width: 46%; height: 9px; margin-top: 13px; border-radius: 5px; background: var(--hover) }
+@container list (width < 800px) { #head, #items { --cre: 0px } .c2 { display: none !important } .tx { --tx: 308px } }
+@container list (width < 540px) { #head, #items { --typ: 0px } .c3 { display: none !important } .tx { --tx: 212px } }
+@container list (width < 420px) { #head, #items { --mod: 0px } .c1 { display: none !important } .tx { --tx: 98px } }
 
-:not([data-view=details]) > #app .c, :not([data-view=details]) > #app .pt { opacity: 0; visibility: hidden }
+#list:not([data-view=details]) :is(.c, .pt) { display: none }
 [data-view=small] .ic { left: 9px; top: 5px; width: 20px; height: 20px }
-[data-view=small] .tx { left: 38px; right: 8px; top: 5px } [data-view=small] .nm { font-size: 13px }
+[data-view=small] .tx { left: 37px; right: 8px; top: 5px } [data-view=small] .nm { font-size: 13px }
 [data-view=medium] .ic { left: calc(50% - 40px); top: 9px; width: 80px; height: 72px }
-[data-view=medium] .tx { left: 7px; right: 7px; top: 85px }
+[data-view=medium] .tx { left: 7px; right: 7px; top: 86px }
 [data-view=large] .ic { left: calc(50% - 82px); top: 11px; width: 164px; height: 154px }
-[data-view=large] .tx { left: 10px; right: 10px; top: 170px }
-[data-view=medium] .nm, [data-view=large] .nm { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12.500px; line-height: 17px; overflow-wrap: anywhere }
-[data-view=large] .photo img { border-radius: 10px }
+[data-view=large] .tx { left: 10px; right: 10px; top: 171px }
+:is([data-view=medium], [data-view=large]) .nm { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12.500px; line-height: 17px; overflow-wrap: anywhere }
+[data-view=large] .photo img { border-radius: 8px }
 
-/* Phần tử chảy tới chỗ mới thay vì nhảy. */
-.flow .it { transition: transform .52s var(--glide), width .42s var(--glide), height .42s var(--glide), opacity .24s }
-.flow .ic, .flow .tx { transition: left .42s var(--glide), right .42s var(--glide), top .42s var(--glide), width .42s var(--glide), height .42s var(--glide) }
-.it.born, .it.gone { opacity: 0 }
-.it.gone { transition: opacity .17s, transform .19s ease-in; pointer-events: none }
+/* Thanh trượt nổi trên nội dung, không chiếm chỗ. */
+#scroll, .rail { position: absolute; z-index: 6 }
+#scroll, .rail.v { right: 0; top: 3px; bottom: 3px; width: 13px } #scroll { top: var(--top) }
+.rail.v { bottom: calc(3px + var(--foot, 0px)) } .rail.h { left: 3px; right: 14px; bottom: var(--foot, 0px); height: 13px }
+#scroll i, .rail i { position: absolute; border-radius: 6px; background: light-dark(rgb(0 0 0/.34), rgb(255 255 255/.36)) } .rail i { background: rgb(118 122 130/.62) }
+#scroll i, .rail.v i { right: 3px; top: 0; width: 6px } .rail.h i { bottom: 3px; left: 0; height: 6px }
+:is(#scroll, .rail):is(:hover, .held) i { background: light-dark(rgb(0 0 0/.55), rgb(255 255 255/.6)) } .rail:is(:hover, .held) i { background: rgb(100 104 112/.92) }
+#scroll:is(:hover, .held) i, .rail.v:is(:hover, .held) i { width: 8px } .rail.h:is(:hover, .held) i { height: 8px }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 60px 12% 0; color: var(--ink2) }
+#empty strong { font: 600 18px/1.3 'Segoe UI Variable Display', 'Segoe UI', sans-serif; color: var(--ink) } #empty .pill { margin-top: 8px; padding: 0 16px }
 
-#scroll { position: absolute; right: 0; top: 0; bottom: 0; width: 14px; z-index: 3 }
-#scroll i { position: absolute; right: 4px; top: 0; width: 4px; border-radius: 6px; background: var(--ink3); opacity: .55; transition: width .25s var(--glide), opacity .2s, right .25s var(--glide) }
-#scroll:hover i, #scroll.held i { width: 8px; right: 3px; opacity: .85 }
-#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 0 12% 8%; color: var(--ink2); z-index: 2 }
-#empty strong { font: 600 19px/1.3 'Segoe UI Variable Display', 'Segoe UI', sans-serif; color: var(--ink) } #empty .pill { margin-top: 8px; padding: 0 16px }
-
-/* ---------- Khung xem trước ---------- */
-#split { width: 14px; flex: none; cursor: ew-resize; position: relative }
-#split::after { content: ''; position: absolute; left: 5px; top: calc(50% - 22px); width: 4px; height: 44px; border-radius: 3px; background: var(--ink3); opacity: 0; transition: opacity .2s, transform .4s var(--water) }
-#split:hover::after, .sizing #split::after { opacity: .7 } .sizing #split::after { transform: scaleY(1.500) }
-#pane { width: var(--pane, 46%); flex: none; border-radius: 20px; overflow: hidden; transition: width .42s var(--glide), margin .42s var(--glide), opacity .25s; min-width: 0; contain: layout paint }
-.sizing #pane { transition: none }
-.solo #pane { width: 0; opacity: 0 } .solo #split { display: none }
-.face { position: absolute; inset: 0; display: flex; flex-direction: column; background: light-dark(rgb(243 248 251), rgb(30 39 47)); min-width: 260px }
-.face::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 70% at 82% -8%, light-dark(hsl(var(--h1) var(--s1) 80%/.5), hsl(var(--h1) var(--s1) 40%/.5)), transparent 70%), radial-gradient(90% 60% at 0 108%, light-dark(hsl(var(--h2) var(--s2) 82%/.42), hsl(var(--h2) var(--s2) 36%/.42)), transparent 70%) }
-.face > * { position: relative }
+/* ---------- Khung xem trước: một thẻ, bên trong là ô nội dung, hàng nút, thông tin ---------- */
+#split { width: 10px; flex: none; margin-top: 54px; cursor: ew-resize; position: relative }
+#split::after { content: ''; position: absolute; left: 3px; top: calc(50% - 22px); width: 4px; height: 44px; border-radius: 2px; background: var(--ink3); opacity: 0; transition: opacity .15s }
+#split:hover::after, .sizing #split::after { opacity: .8 }
+#pane { width: calc(var(--pane, 42%) - 18px); flex: none; margin: 54px 8px 8px 0; position: relative; border-radius: 18px; overflow: hidden; contain: strict; container: pane/size; background: light-dark(rgb(255 255 255/.72), rgb(255 255 255/.055)); box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0/.12), rgb(0 0 0/.4)), inset 0 0 0 1px light-dark(rgb(255 255 255/.7), rgb(255 255 255/.07)) }
+.solo #pane, .solo #split { display: none }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 8px }
 .hollow { align-items: center; justify-content: center; color: var(--ink3); padding: 0 18%; text-align: center }
-.stage { flex: 1; min-height: 0; overflow: hidden }
-.stage > .poster { position: absolute; left: 14px; top: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; filter: blur(5px) saturate(1.050) }
-.stage > .poster.big { filter: none }
-.stage.slow > .poster { filter: blur(1px); transition: filter .5s }
-.wait { position: absolute !important; z-index: 4; left: 50%; bottom: 18px; transform: translate(-50%, 0); padding: 8px 15px; border-radius: 18px; white-space: nowrap; background: light-dark(rgb(255 255 255/.85), rgb(24 34 42/.88)); animation: well .5s var(--water) }
-.stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0/45% 100% no-repeat; opacity: 0; transition: opacity .2s; pointer-events: none }
-.stage.loading::after { opacity: 1; animation: run 1.100s ease-in-out infinite alternate }
-@keyframes run { from { background-position: -20% 0 } to { background-position: 120% 0 } }
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 10px; background: var(--well); isolation: isolate }
+.stage > .poster { position: absolute; left: 10px; top: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain }
+.wait { position: absolute; z-index: 4; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 7px 15px; border-radius: 17px; white-space: nowrap; background: var(--solid) }
+/* Trang giấy trắng trên khung trắng vẫn thấy được mép. */
+.stage::before { content: ''; position: absolute; z-index: 7; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0/.07), rgb(255 255 255/.06)); pointer-events: none }
+.stage::after { content: ''; position: absolute; z-index: 7; left: 0; bottom: 0; width: 40%; height: 2px; border-radius: 1px; background: var(--accent); opacity: 0; pointer-events: none }
+.stage.loading::after { opacity: 1; animation: run 1s ease-in-out infinite alternate }
+@keyframes run { to { transform: translateX(150%) } }
 
 /* Bàn xem: khung cuộn chứa một hay nhiều tờ. --s là tỉ lệ, --w và --h là cỡ thật của tờ. */
+.scrolls { scrollbar-width: none }
 .board { position: absolute; inset: 0; overflow: auto; outline: 0 }
-.mat { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 14px; width: max-content; min-width: 100%; min-height: 100% }
-.mat .leaf { position: relative; flex: none; width: calc(var(--w)*var(--s)*1px); height: calc(var(--h)*var(--s)*1px); border-radius: 3px; box-shadow: 0 10px 30px -14px rgb(0 20 40/.55) }
+.mat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 10px; width: max-content; min-width: 100%; min-height: 100% }
+.mat .leaf { position: relative; flex: none; width: calc(var(--w)*var(--s)*1px); height: calc(var(--h)*var(--s)*1px); border-radius: 3px; box-shadow: 0 0 0 .5px rgb(0 0 0/.16), 0 4px 14px -4px rgb(0 0 0/.32) }
 .mat .page { background: #fff }
-.mat .clear { background: repeating-conic-gradient(light-dark(#dfe5e9, #98a3ab) 0 25%, light-dark(#f4f7f8, #a9b3ba) 0 50%) 0 0 / 18px 18px }
+.mat .clear { background: repeating-conic-gradient(light-dark(#dfe2e6, #92979f) 0 25%, light-dark(#f4f5f7, #a4a9b0) 0 50%) 0 0 / 18px 18px }
 .core { position: absolute; left: 50%; top: 50%; width: calc(var(--cw)*var(--s)*1px); height: calc(var(--ch)*var(--s)*1px); transform: translate(-50%, -50%) rotate(var(--t, 0deg)) }
 .core img { position: absolute; border-radius: 3px } .core .base { inset: 0; width: 100%; height: 100% }
 .dots img { image-rendering: pixelated }
-.mat .cut { padding: 4px 0 50px; text-align: center; color: var(--ink2) }
-.grab { cursor: grab } .held { cursor: grabbing }
+.mat .cut { padding: 4px 0 30px; text-align: center; color: var(--ink2) }
+.grab { cursor: grab } .held { cursor: grabbing } .grp .held { cursor: default }
 
-/* Thanh trượt của khung xem: luôn thấy khi nội dung tràn khung, dày lên khi chạm vào. */
-.scrolls::-webkit-scrollbar { width: 14px; height: 14px }
-.scrolls::-webkit-scrollbar-track, .scrolls::-webkit-scrollbar-corner { background: transparent }
-.scrolls::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 8px; background: light-dark(rgb(16 34 46/.38), rgb(226 240 247/.4)) padding-box }
-.scrolls::-webkit-scrollbar-thumb:vertical { min-height: 52px } .scrolls::-webkit-scrollbar-thumb:horizontal { min-width: 52px }
-.scrolls::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: light-dark(rgb(16 34 46/.56), rgb(226 240 247/.6)) }
-.scrolls::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--accent) }
-
-.map { position: absolute !important; left: 14px; bottom: 24px; z-index: 5; box-sizing: content-box; padding: 4px; border-radius: 12px; overflow: hidden; cursor: pointer; background: light-dark(rgb(255 255 255/.72), rgb(28 40 50/.76)); opacity: 0; transform: translateY(10px) scale(.5); transform-origin: 0 100%; pointer-events: none; transition: opacity .22s, transform .5s var(--water) }
+.map { position: absolute !important; left: 8px; bottom: 8px; z-index: 5; box-sizing: content-box; padding: 4px; border-radius: 10px; overflow: hidden; touch-action: none; cursor: pointer; background: light-dark(rgb(255 255 255/.5), rgb(40 43 49/.5)); opacity: 0; transform: scale(.9); transform-origin: 0 100%; pointer-events: none; transition: opacity .16s, transform .24s var(--soft) }
 .map.on { opacity: 1; transform: none; pointer-events: auto }
-.map canvas { display: block; width: 100%; height: 100%; border-radius: 8px } .map { touch-action: none }
-.map i { position: absolute; inset: auto; min-width: 8px; min-height: 8px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 5px; box-shadow: 0 0 0 200px rgb(0 14 24/.3); background: rgb(255 255 255/.08) }
+.map canvas { display: block; width: 100%; height: 100%; border-radius: 6px }
+.map i { position: absolute; min-width: 8px; min-height: 8px; border: 2px solid var(--accent); border-radius: 4px; box-shadow: 0 0 0 200px rgb(0 0 0/.3) }
 
-.paper { position: absolute; inset: 0; overflow: auto; outline: 0; scroll-behavior: auto }
-.paper.white { background: #fff; inset: 12px 12px 0; border-radius: 10px 10px 0 0; color-scheme: light }
-.tabbed .paper.white { bottom: 44px; border-radius: 10px }
-.tabwrap { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 34px; overflow-x: auto; scrollbar-width: none } .tabwrap .seg { width: max-content; height: 34px; padding: 2px 0 } .tabwrap .seg button { padding: 0 12px }
-
-.tools { position: absolute !important; right: 24px; bottom: 24px; z-index: 5; display: flex; align-items: center; height: 34px; padding: 0 4px; border-radius: 17px; background: light-dark(rgb(255 255 255/.72), rgb(28 40 50/.76)); backdrop-filter: blur(12px) saturate(1.500) url(#solid); opacity: .84; transition: opacity .22s }
-#pane:hover .tools, .full .tools { opacity: 1 }
-.tabbed .tools { bottom: 66px }
-.tools button { height: 28px; min-width: 28px; display: grid; place-items: center; border-radius: 14px } .tools button:hover { background: var(--hover) }
-.tools .lab { min-width: 46px; font-variant-numeric: tabular-nums; font-size: 12.500px } .tools .where { padding: 0 8px 0 10px; font-size: 12.500px; font-variant-numeric: tabular-nums; color: var(--ink2) }
+.paper { position: absolute; inset: 0; overflow: auto; outline: 0 }
+.paper.white { background: #fff; color-scheme: light }
+.tabbed .paper.white { bottom: 34px } .paper.strips { overflow: hidden; background: none; pointer-events: none }
+.tabwrap { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; overflow-x: auto; scrollbar-width: none; background: light-dark(#eceef1, #2a2c31) }
+.tabs { position: relative; display: flex; gap: 2px; width: max-content; padding: 4px } .tabs button { position: relative; height: 26px; padding: 0 12px; border-radius: 6px; white-space: nowrap; color: var(--ink2) } .tabs .thumb { border-radius: 6px } .tabs button[aria-checked=true] { color: var(--ink) } .tabs button:hover { color: var(--ink) }
 
 .plate { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; color: var(--ink2); padding: 0 16% }
-.plate img { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 12px 18px var(--drop)); animation: well .55s var(--water) }
-.film { position: absolute; inset: 14px 14px 6px; display: grid; place-items: center } .film video, .film img { max-width: 100%; max-height: 100%; border-radius: 10px; background: #000; box-shadow: 0 14px 34px -16px rgb(0 20 40/.7) }
-.film video { width: 100%; height: 100%; object-fit: contain; background: transparent; box-shadow: none } .film p { position: absolute; bottom: 14px; max-width: 80%; padding: 9px 15px; background: light-dark(rgb(255 255 255/.85), rgb(24 34 42/.88)) }
-.stage > audio { position: absolute; left: 8%; right: 8%; width: 84%; bottom: 18px } .under { position: absolute; bottom: 24px; width: 100%; text-align: center; color: var(--ink2) }
+.plate img { width: 112px; height: 112px; object-fit: contain }
+.film { position: absolute; inset: 0; display: grid; place-items: center } .film video, .film img { width: 100%; height: 100%; object-fit: contain; background: #000 }
+.film p { position: absolute; bottom: 14px; max-width: 80%; padding: 9px 15px; border-radius: 14px; background: var(--solid) }
+.stage > audio { position: absolute; left: 6%; width: 88%; bottom: 16px } .under { position: absolute; bottom: 24px; width: 100%; text-align: center; color: var(--ink2) }
 
 .code > * { zoom: var(--z, 1) }
 .code { position: absolute; inset: 0; overflow: auto; padding: 16px 18px 40px; user-select: text; outline: 0; cursor: text; font-size: 13px }
@@ -258,57 +244,55 @@ kbd { font: inherit; font-size: 11.5px; color: var(--ink3) }
 .font .say { font: 13px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; color: var(--ink2); margin-bottom: 14px }
 .glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); font-size: 26px; line-height: 46px; text-align: center }
 .list { cursor: default; user-select: none; padding: 12px 12px 30px } .li { display: flex; align-items: center; gap: 9px; min-height: 31px; padding: 3px 10px; border-radius: 9px } .li:hover { background: var(--hover) } .li .n { flex: 1; min-width: 0; overflow-wrap: anywhere } .li small { color: var(--ink3); font-size: inherit } .li i { color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap } .li img { width: 20px; height: 20px; object-fit: contain }
-.within { margin: 0 0 8px 2px; background: var(--hover); height: 32px }
+.within { margin: 0 0 8px 2px }
 
-.facts { flex: none; max-height: 47%; overflow: auto; padding: 13px 18px 15px; border-top: 1px solid var(--line); scrollbar-width: none; background: linear-gradient(180deg, light-dark(rgb(255 255 255/.42), rgb(255 255 255/.035)), transparent) }
-.title { display: flex; align-items: flex-start; gap: 12px }
-.title h2 { flex: 1; min-width: 0; font: 600 17px/1.32 'Segoe UI Variable Display', 'Segoe UI', sans-serif; overflow-wrap: anywhere; user-select: text; cursor: text; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-top: 4px }
-.acts { display: flex; gap: 5px; flex: none } .acts .pill { height: 32px } .acts .round { width: 32px; background: var(--hover) }
-.crumbs { display: flex; margin: 3px 0 0 -6px; overflow-x: auto; scrollbar-width: none; color: var(--ink2); font-size: 12.500px; mask: linear-gradient(90deg, #000 calc(100% - 20px), transparent) }
-.crumbs button { padding: 2px 6px; border-radius: 7px; white-space: nowrap; flex: none } .crumbs button:hover { background: var(--hover); color: var(--ink) } .crumbs button + button { margin-left: 9px; position: relative } .crumbs button + button::before { content: '›'; position: absolute; left: -8px; color: var(--ink3) } .crumbs button:last-child { margin-right: 20px }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 11px 16px; margin-top: 12px }
-dt { color: var(--ink3); font-size: 12px } dd { user-select: text; font-variant-numeric: tabular-nums }
-.cell dd { font-size: 14.500px; font-weight: 600; line-height: 1.350 } .cell small { display: block; font-size: 12px; font-weight: 400; color: var(--ink2) }
-.more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .36s var(--glide), opacity .3s } .more.on { grid-template-rows: 1fr; opacity: 1 } .more > div { overflow: hidden }
-#pane { container: pane / size }
-@container pane (height < 480px) {
-  .facts { padding: 8px 16px 11px; max-height: 60% } .title h2 { -webkit-line-clamp: 1; overflow-wrap: normal; font-size: 15px; padding-top: 6px } .crumbs { margin-top: 1px }
-  .grid { grid-template-columns: 1fr 1fr; gap: 3px 14px; margin-top: 7px } .cell { display: flex; align-items: baseline; gap: 7px; min-width: 0; white-space: nowrap } .cell small { display: none } .cell dd { font-size: 13px }
-}
-.extra { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 3px 16px; padding-top: 11px } .extra div { display: flex; gap: 8px; min-width: 0 } .extra dt { flex: none; line-height: 18px; white-space: nowrap } .extra dd { min-width: 0; font-size: 12.500px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 
-/* Xem lớn: chính khung kính nở ra cả cửa sổ. */
-.full #pane { position: fixed; inset: 10px 12px 11px; width: auto; z-index: 40; opacity: 1; transition: none } .growing #pane { z-index: 40 }
-.full .facts { padding: 9px 14px 10px } .full .grid, .full .more { display: none } .full .title { align-items: center } .full .title h2 { padding: 0; -webkit-line-clamp: 1 }
+/* Hàng nút: việc cần làm bên trái, phóng to thu nhỏ bên phải, không đè lên nội dung. */
+.strip { flex: none; display: flex; align-items: center; gap: 6px; margin-top: 8px; height: 32px }
+.set { display: flex; padding: 3px; border-radius: 16px; background: var(--hover) }
+.set button { width: 30px; height: 26px; display: grid; place-items: center; border-radius: 13px } .set button:hover { background: var(--pick) } .set button:active { background: light-dark(rgb(0 0 0/.15), rgb(255 255 255/.24)) }
+.set .i { width: 17px; height: 17px } .zoom { margin-left: auto } .zoom:empty { display: none }
+.zoom .lab { width: 46px; font-variant-numeric: tabular-nums; font-size: 12.500px }
+.where { position: absolute; z-index: 5; right: 16px; top: 8px; padding: 3px 9px; border-radius: 11px; font-size: 12px; font-variant-numeric: tabular-nums; color: #fff; background: rgb(30 32 36/.7); opacity: 0; transition: opacity .2s; pointer-events: none } .stage:hover .where { opacity: 1 }
 
-/* ---------- Các ổ ---------- */
-#drives { display: flex; gap: 7px; height: 32px; flex: none; overflow-x: auto; scrollbar-width: none; margin: 0 -4px -4px; padding: 0 4px 4px; height: 36px }
-.dv { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 16px; white-space: nowrap; flex: none; transition: transform .45s var(--water), background-color .2s; overflow: hidden }
-.dv:active { transform: scale(.95); transition-duration: .1s }
-.dv b { font-weight: 600 } .dl { max-width: 130px; overflow: hidden; text-overflow: ellipsis } .dn { color: var(--ink2); font-variant-numeric: tabular-nums }
-.dv.sel { color: #fff; background: var(--fill) } .dv.sel .dn { color: rgb(255 255 255/.84) }
-.dv[data-state=offline] { opacity: .62 } .dv.add { padding: 0 14px 0 9px; color: var(--ink2); gap: 5px }
-.wave { position: absolute; inset: 0; opacity: 0; transition: opacity .3s } [data-state=scanning] .wave { opacity: .3; background: linear-gradient(100deg, transparent 20%, var(--accent) 50%, transparent 80%) 0 0/60% 100% no-repeat; animation: flowx 1.700s ease-in-out infinite }
-@keyframes flowx { from { background-position: -140% 0 } to { background-position: 260% 0 } }
+.facts { flex: none; max-height: 48%; overflow: auto; scrollbar-width: none; padding: 10px 6px 0 }
+.title h2 { font: 600 15px/20px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; overflow-wrap: anywhere; user-select: text; cursor: text; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.crumbs { display: flex; margin: 2px 0 0 -5px; overflow-x: auto; scrollbar-width: none; color: var(--ink2); font-size: 12px }
+.crumbs.long { mask: linear-gradient(90deg, transparent, #000 22px) } .crumbs button { padding: 1px 5px; border-radius: 6px; white-space: nowrap; flex: none } .crumbs button:hover { background: var(--hover); color: var(--ink) } .crumbs button + button { margin-left: 9px; position: relative } .crumbs button + button::before { content: '›'; position: absolute; left: -8px; color: var(--ink3) }
+.grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 26px; column-gap: 22px; margin-top: 8px; min-height: calc(var(--rows, 2)*26px) }
+.cell { display: flex; align-items: center; gap: 10px; min-width: 0; border-top: 1px solid var(--line); font-size: 12.500px; white-space: nowrap }
+dt { color: var(--ink3) } .cell dd { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; user-select: text; font-variant-numeric: tabular-nums }
+@container pane (width < 380px) { .grid { grid-template-columns: 1fr } .zoom .turn { display: none } }
+@container pane (width < 330px) { .pill.main { width: 32px; padding: 0; font-size: 0; gap: 0 } }
+@container pane (height < 440px) { .title h2 { -webkit-line-clamp: 1 } .facts { max-height: 40% } }
+
+/* Xem lớn: thẻ phủ cả cửa sổ, tên file nằm trên thanh tiêu đề. */
+.full #pane { position: fixed; inset: 0; width: auto; margin: 0; border-radius: 0; z-index: 40; background: var(--solid); box-shadow: none }
+.full #main { z-index: 40 } .full .face { padding-top: 46px } .full :is(.crumbs, .grid) { display: none } .full .facts { padding: 0 }
+.full .title { position: absolute; left: 100px; right: 100px; top: 0; height: 46px; display: grid; align-items: center; text-align: center; app-region: drag } .full .title h2 { -webkit-line-clamp: 1; font-size: 14px }
 
 /* ---------- Khung nổi ---------- */
 #float { position: fixed; inset: 0; pointer-events: none; z-index: 60 }
-.pop { position: absolute; pointer-events: auto; border-radius: 18px; overflow: auto; scrollbar-width: none; background: light-dark(rgb(250 253 254/.62), rgb(34 47 57/.62)); backdrop-filter: blur(24px) saturate(1.700) url(#solid); animation: bead .46s var(--water); min-width: 190px }
-@keyframes bead { from { transform: scale(.2, .12); opacity: 0; border-radius: 60px } 35% { opacity: 1 } }
-.pop.out { transform: scale(.5, .3); opacity: 0; border-radius: 50px; transition: transform .19s ease-in, opacity .16s, border-radius .19s; pointer-events: none }
-.menu { padding: 7px; display: grid } .menu button { display: flex; align-items: center; gap: 8px; height: 33px; padding: 0 12px 0 10px; border-radius: 11px; text-align: left; white-space: nowrap } .menu button span { flex: 1 } .menu button:hover, .menu button:focus-visible { background: var(--hover) } .menu kbd { margin-left: 22px }
-.menu .i, .fr .i { width: 16px; height: 16px; color: var(--accent); opacity: 0; transform: scale(.4); transition: opacity .15s, transform .4s var(--water) } .menu .sel .i, .fr.sel .i { opacity: 1; transform: none } .menu > button:not(:has(.i)) { padding-left: 14px }
-hr { border: 0; height: 1px; margin: 6px 10px; background: var(--line) }
-.keys { display: grid; grid-template-columns: 1fr auto; gap: 5px 24px; padding: 4px 14px 6px 34px; color: var(--ink2) } .keys dt { font-size: 12.500px; color: inherit } .keys dd { text-align: right }
-.filters { display: grid; grid-template-columns: repeat(4, minmax(178px, 1fr)); gap: 4px 6px; padding: 13px 10px 12px; width: min(860px, calc(100vw - 24px)) } .filters.one { grid-template-columns: 1fr; width: 268px }
-.filters h3 { font: 600 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', sans-serif; padding: 0 10px 6px }
-.fr { position: relative; display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; padding: 0 10px 0 7px; border-radius: 10px; text-align: left; white-space: nowrap } .fr span { flex: 1; overflow: hidden; text-overflow: ellipsis; position: relative } .fr i { font-style: normal; color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; position: relative }
-.fr::before { content: ''; position: absolute; inset: 3px 0; width: calc(var(--n)*100%); border-radius: 8px; background: light-dark(hsl(var(--h1) var(--s1) 50%/.17), hsl(var(--h1) var(--s1) 62%/.17)); transition: width .5s var(--glide) } .fr:hover:not(:disabled) { background: var(--hover) } .fr:disabled { opacity: .42 } .fr .i { position: relative } .fr.sel { font-weight: 600 }
-.range { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 5px; padding: 9px 10px 0; color: var(--ink2); font-size: 12.500px } .range input, .ask input { height: 30px; border-radius: 9px; background: var(--hover); padding: 0 9px; user-select: text; min-width: 0 }
-.reset { grid-column: 1/-1; justify-self: start; height: 32px; padding: 0 15px; margin: 6px 0 0 6px; border-radius: 16px; background: var(--hover) } .reset:hover { color: var(--accent) }
-.ask { padding: 15px; width: 330px; display: grid; gap: 11px } .ask p { color: var(--ink2) } .ask .pill { justify-self: end; padding: 0 18px }
-#note { position: fixed; left: 50%; bottom: 58px; z-index: 70; padding: 9px 18px; border-radius: 20px; background: light-dark(rgb(247 251 253/.86), rgb(30 41 50/.86)); backdrop-filter: blur(16px) saturate(1.500) url(#solid); transform: translate(-50%, 26px) scale(.4); opacity: 0; transition: transform .5s var(--water), opacity .2s; pointer-events: none } #note.on { transform: translate(-50%, 0); opacity: 1 }
-#tip { position: fixed; z-index: 80; max-width: 330px; padding: 6px 11px; border-radius: 10px; font-size: 12.500px; background: light-dark(rgb(250 253 254/.97), rgb(38 50 60/.97)); box-shadow: 0 6px 20px -8px var(--drop), 0 0 0 1px var(--line); opacity: 0; transition: opacity .15s; pointer-events: none } #tip.on { opacity: 1 }
+.pop { position: absolute; pointer-events: auto; border-radius: 16px; overflow: auto; scrollbar-width: none; min-width: 190px; background: light-dark(rgb(250 250 252/.9), rgb(40 43 50/.88)); box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0/.12), rgb(0 0 0/.5)), 0 18px 44px -14px var(--cast); animation: open .2s var(--soft) }
+.pop.glass { --frost: blur(22px) saturate(1.7) }
+@keyframes open { from { transform: scale(.94); opacity: 0 } }
+.pop.out { opacity: 0; transition: opacity .13s; pointer-events: none }
+.menu { padding: 6px; display: grid } .menu button { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 8px; border-radius: 10px; text-align: left; white-space: nowrap } .menu button span { flex: 1 } .menu kbd { margin-left: 22px }
+.menu button:hover, .menu button:focus-visible { background: var(--fill); color: #fff; outline: 0; --ink3: rgb(255 255 255/.85) }
+.menu .i, .fr .i { width: 15px; height: 15px; opacity: 0 } .menu .sel .i, .fr.sel .i { opacity: 1 } .menu > button:not(:has(.i)) { padding-left: 12px }
+hr { border: 0; height: 1px; margin: 5px 10px; background: var(--line) }
+.keys { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; padding: 3px 12px 5px 31px; color: var(--ink2) } .keys dt { font-size: 12.500px; color: inherit } .keys dd { text-align: right }
+.filters { display: grid; grid-template-columns: repeat(4, minmax(178px, 1fr)); gap: 4px 6px; padding: 12px 8px 8px; width: min(860px, calc(100vw - 24px)) } .filters.one { grid-template-columns: 1fr; width: 268px }
+@media (width < 780px) { .filters:not(.one) { grid-template-columns: 1fr 1fr } }
+.filters h3 { font: 600 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', sans-serif; padding: 0 9px 5px }
+.fr { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 9px 0 6px; border-radius: 8px; text-align: left; white-space: nowrap } .fr span { flex: 1; overflow: hidden; text-overflow: ellipsis; position: relative } .fr i { font-style: normal; color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; position: relative }
+.fr::before { content: ''; position: absolute; inset: 2px 0; width: calc(var(--n)*100%); border-radius: 6px; background: light-dark(rgb(0 100 230/.13), rgb(80 160 255/.2)) } .fr:hover:not(:disabled) { background: var(--hover) } .fr:disabled { opacity: .45 } .fr .i { position: relative; color: var(--accent) } .fr.sel { font-weight: 600 }
+.range { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 5px; padding: 8px 9px 4px; color: var(--ink2); font-size: 12.500px } .range input, .ask input { height: 30px; border-radius: 8px; background: var(--hover); padding: 0 9px; user-select: text; min-width: 0 }
+.reset { grid-column: 1/-1; justify-self: start; height: 30px; padding: 0 15px; margin: 4px 0 0; border-radius: 15px; background: var(--pick) } .reset:hover { color: var(--accent) }
+.ask { padding: 16px; width: 330px; display: grid; gap: 12px } .ask p { color: var(--ink2) } .ask .pill { justify-self: end; padding: 0 18px }
+#note { position: fixed; left: 50%; bottom: 24px; z-index: 70; padding: 8px 18px; border-radius: 18px; background: var(--solid); transform: translate(-50%, 12px); opacity: 0; transition: transform .3s var(--soft), opacity .16s; pointer-events: none } #note.on { transform: translate(-50%, 0); opacity: 1 }
+#tip { position: fixed; z-index: 80; max-width: 330px; padding: 5px 10px; border-radius: 8px; font-size: 12.500px; background: var(--solid); box-shadow: 0 6px 20px -8px var(--cast), 0 0 0 1px var(--line); opacity: 0; transition: opacity .12s; pointer-events: none } #tip.on { opacity: 1 }
 
-@media (width < 1080px) { #sort span, #filter:not(.has) span { display: none } #sort, #filter:not(.has) { width: 36px; padding: 0 } #kinds .seg button { padding: 0 10px } }
+@media (width < 1240px) { #sort span { display: none } #sort { padding: 0 8px } }
+@media (width < 1100px) { #filter:not(.has) span, #count:not(.picked) { display: none } }
 .calm *, .calm *::before, .calm *::after { animation-duration: .01s !important; transition-duration: .01s !important; transition-delay: 0s !important }

@@ -62,6 +62,12 @@ Mỗi lần chỉ mất vài phút, nhưng ngày nào cũng lặp lại. FastFin
 
 **Giải pháp:** file khớp nhất lên đầu, file của hệ thống và phần mềm bị đẩy xuống. Lọc theo loại, dung lượng, ngày sửa, ngày tạo và ổ đĩa. Chưa gõ gì thì app hiện sẵn các file bạn vừa làm gần đây.
 
+### 7. "Kéo file vào chat mà cứ khựng"
+
+**Nỗi đau:** tìm được file rồi, kéo sang khung chat hay phần mềm khác thì ảnh đang kéo giật, có lúc biến mất.
+
+**Giải pháp:** kéo thẳng từ kết quả sang app khác, một file hay hàng trăm file đều được. FastFind tự vẽ ảnh đi theo con trỏ nên vẫn mượt khi app bên kia đang bận.
+
 ## So với File Explorer
 
 | Việc cần làm | File Explorer | FastFind |
@@ -121,7 +127,7 @@ Một số loại như HEIC, phim hay file nén còn tuỳ vào bộ giải mã 
 | `Ctrl+Alt+F` | Gọi FastFind từ mọi nơi (nếu phím này đã có app khác dùng: `Ctrl+Shift+Space`) |
 | `Ctrl+Enter` | Mở thư mục chứa file |
 | `Ctrl+C` / `Ctrl+Shift+C` | Sao chép file / sao chép đường dẫn |
-| `Ctrl+P` | Bật, tắt khung xem trước |
+| `Ctrl+P` / `Ctrl+B` | Bật, tắt khung xem trước / thanh bên |
 | `Phím cách` | Xem toàn màn hình |
 | `Ctrl` + lăn chuột | Phóng to, thu nhỏ |
 | `Shift` + lăn chuột, `Alt` + mũi tên | Dời nội dung |
@@ -145,7 +151,7 @@ cargo build --release --bin FastFind
 File chạy nằm ở `target\release\FastFind.exe`.
 
 - **Xem EPS trọn vẹn:** cài Ghostscript hoặc PDF24 (có kèm Ghostscript). Không có thì app hiện ảnh nhỏ lưu trong file, nếu file có.
-- **Thêm thư mục mạng chưa gắn thành ổ:** bấm **Thêm nơi tìm** ở cuối cửa sổ rồi dán đường dẫn, ví dụ `\\maychu\thumuc`.
+- **Thêm thư mục mạng chưa gắn thành ổ:** bấm **Thêm nơi tìm** ở thanh bên rồi dán đường dẫn, ví dụ `\\maychu\thumuc`.
 
 ## Những điều chưa làm được
 
@@ -168,6 +174,7 @@ FastFind.exe --tag=dev --only=D:\Mau --lang=vi  # bản chạy thử riêng, ch�
 | `src/search.rs`, `src/fold.rs` | Phân tích câu tìm, xếp hạng, xử lý dấu tiếng Việt |
 | `src/preview/` | Bộ đọc từng loại file |
 | `src/gui.rs`, `src/server.rs` | Cửa sổ Windows và phần nối với giao diện |
+| `src/app/` | Kéo thả, menu của Explorer, mở và sao chép file |
 | `src/lang.rs`, `ui/lang.js` | Ngôn ngữ giao diện: mỗi câu viết sẵn cả hai thứ tiếng cạnh nhau |
 | `ui/` | Giao diện hiển thị qua WebView2 |
 

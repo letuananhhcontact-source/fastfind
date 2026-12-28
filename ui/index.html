@@ -20,9 +20,6 @@
   <symbol id="i-filter" viewBox="0 0 20 20"><path d="M3.500 6h13M6 10h8M8.500 14h3"/></symbol>
   <symbol id="i-pane" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.600"/><path d="M11.500 4v12"/></symbol>
   <symbol id="i-more" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.400"/></symbol>
-  <symbol id="i-min" viewBox="0 0 20 20"><path d="M5.500 10h9"/></symbol>
-  <symbol id="i-max" viewBox="0 0 20 20"><rect x="5.500" y="5.500" width="9" height="9" rx="1.800"/></symbol>
-  <symbol id="i-restore" viewBox="0 0 20 20"><rect x="5" y="7" width="8" height="8" rx="1.600"/><path d="M7.500 5h5.200A2.300 2.300 0 0 1 15 7.300v5.200"/></symbol>
   <symbol id="i-open" viewBox="0 0 20 20"><path d="M11 4h5v5M16 4l-7.500 7.500M8 5H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/></symbol>
   <symbol id="i-folder" viewBox="0 0 20 20"><path d="M3 6.500A1.500 1.500 0 0 1 4.500 5h3.200l1.800 2h6A1.500 1.500 0 0 1 17 8.500v5A1.500 1.500 0 0 1 15.500 15h-11A1.500 1.500 0 0 1 3 13.500z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.500" height="9.500" rx="2"/><path d="M13 4.800A1.800 1.800 0 0 0 11.500 3.500h-6a2 2 0 0 0-2 2v6A1.800 1.800 0 0 0 4.800 13"/></symbol>
@@ -33,55 +30,76 @@
   <symbol id="i-across" viewBox="0 0 20 20"><path d="M3 4.500v11M17 4.500v11M6 10h8M8.200 7.800 6 10l2.200 2.200M11.800 7.800 14 10l-2.200 2.200"/></symbol>
   <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.500 10.500 3.600 3.600 7.400-8"/></symbol>
   <symbol id="i-down" viewBox="0 0 20 20"><path d="m5.500 8 4.500 4.500L14.500 8"/></symbol>
+  <symbol id="i-side" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.600"/><path d="M8 4v12"/></symbol>
+  <symbol id="i-all" viewBox="0 0 20 20"><rect x="3" y="7" width="14" height="9.500" rx="2.400"/><path d="M5 4h10"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 20 20"><path d="M6 3h5.500l4 4v8.500A1.500 1.500 0 0 1 14 17H6a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 6 3zM11.500 3v4h4"/></symbol>
+  <symbol id="i-art" viewBox="0 0 20 20"><path d="m12.700 4 3.300 3.300-8.500 8.500-4 .700.700-4zM10.900 5.800l3.300 3.300"/></symbol>
+  <symbol id="i-vid" viewBox="0 0 20 20"><rect x="2.500" y="5.500" width="10.500" height="9" rx="2.300"/><path d="m13 9.200 4.300-2.500v6.600L13 10.800"/></symbol>
+  <symbol id="i-aud" viewBox="0 0 20 20"><circle cx="6.300" cy="14.300" r="2.100"/><circle cx="13.900" cy="12.900" r="2.100"/><path d="M8.400 14.300V5.600L16 4v8.900"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 20 20"><rect x="3.300" y="3.300" width="13.400" height="13.400" rx="3"/><path d="M10 3.500v1.600M10 7.300v1.600M10 11.300v2.400"/></symbol>
+  <symbol id="i-app" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.600"/><path d="M3 8h14M5.700 6h.01M8 6h.01"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 20 20"><rect x="3" y="11" width="14" height="5" rx="1.900"/><path d="m3.400 11.700 1.800-5.900a1.800 1.800 0 0 1 1.700-1.300h6.200a1.800 1.800 0 0 1 1.700 1.300l1.800 5.900M13.900 13.500h.01"/></symbol>
+  <symbol id="i-net" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.700 2.600 2.700 11.400 0 14M10 3c-2.700 2.600-2.700 11.400 0 14"/></symbol>
 </svg>
 
-<div id="tide" aria-hidden="true"><i></i><i></i></div>
-<div id="grip-top"></div>
+<div id="page" aria-hidden="true"><i></i><i></i></div>
 
 <div id="app">
-  <header id="bar">
-    <img id="logo" src="/logo.svg" alt="" draggable="false">
-    <label id="field" class="glass">
-      <svg class="i"><use href="#i-search"/></svg>
-      <span id="scope" hidden></span>
-      <input id="q" type="text" placeholder="Tìm theo tên file hoặc thư mục | Search files and folders by name" spellcheck="false" autocomplete="off" aria-label="Ô tìm kiếm | Search box">
-      <button id="clear" class="ghost" title="Xoá chữ đã gõ (Esc) | Clear text (Esc)" hidden><svg class="i"><use href="#i-x"/></svg></button>
-    </label>
-    <div id="views" class="seg glass" role="radiogroup" aria-label="Kiểu xem | View">
-      <button data-v="details" title="Chi tiết | Details"><svg class="i"><use href="#i-details"/></svg></button>
-      <button data-v="small" title="Biểu tượng nhỏ | Small icons"><svg class="i"><use href="#i-small"/></svg></button>
-      <button data-v="medium" title="Biểu tượng vừa | Medium icons"><svg class="i"><use href="#i-medium"/></svg></button>
-      <button data-v="large" title="Biểu tượng lớn | Large icons"><svg class="i"><use href="#i-large"/></svg></button>
-    </div>
-    <button id="sort" class="pill glass" title="Sắp xếp | Sort"><svg class="i"><use href="#i-sort"/></svg><span></span></button>
-    <button id="filter" class="pill glass" title="Lọc kết quả | Filter results"><svg class="i"><use href="#i-filter"/></svg><span></span></button>
-    <button id="toggle" class="pill round glass" title="Bật hoặc tắt khung xem trước (Ctrl+P) | Show or hide the preview (Ctrl+P)"><svg class="i"><use href="#i-pane"/></svg></button>
-    <button id="more" class="pill round glass" title="Tuỳ chọn | Options"><svg class="i"><use href="#i-more"/></svg></button>
-    <div id="caption">
-      <button data-op="min" title="Thu nhỏ | Minimize"><svg class="i"><use href="#i-min"/></svg></button>
-      <button data-op="max" title="Phóng to | Maximize"><svg class="i"><use href="#i-max"/></svg></button>
-      <button data-op="close" title="Đóng (vẫn chạy ngầm) | Close (keeps running in the background)"><svg class="i"><use href="#i-x"/></svg></button>
-    </div>
-  </header>
-
-  <nav id="kinds" aria-label="Loại file | File type"><div class="seg wide" role="radiogroup"></div><div id="chosen"></div><output id="count" aria-live="polite"></output></nav>
-
-  <main id="body">
-    <section id="list" aria-label="Kết quả | Results">
-      <div id="head"></div>
-      <div id="view" tabindex="0" role="listbox" aria-multiselectable="true">
-        <div id="items"></div>
+  <section id="main">
+    <main id="body">
+      <section id="list" aria-label="Kết quả | Results">
+        <div id="view" tabindex="0" role="listbox" aria-multiselectable="true">
+          <div id="items"></div>
+          <div id="empty" hidden></div>
+        </div>
+        <div id="edge"></div>
+        <div id="head"></div>
         <div id="scroll"><i></i></div>
-        <div id="empty" hidden></div>
-      </div>
-    </section>
-    <div id="split" title="Kéo để đổi độ rộng | Drag to resize"></div>
-    <aside id="pane" class="glass deep" aria-label="Xem trước | Preview"></aside>
-  </main>
+      </section>
+      <div id="split" title="Kéo để đổi độ rộng | Drag to resize"></div>
+      <aside id="pane" aria-label="Xem trước | Preview"></aside>
+    </main>
 
-  <footer id="drives"></footer>
+    <header id="bar">
+      <div class="grp glass bend"><button id="sidebtn" title="Ẩn hoặc hiện thanh bên (Ctrl+B) | Show or hide the sidebar (Ctrl+B)"><svg class="i"><use href="#i-side"/></svg></button></div>
+      <label id="field" class="glass bend">
+        <svg class="i"><use href="#i-search"/></svg>
+        <span id="scope" hidden></span>
+        <input id="q" type="text" placeholder="Tìm theo tên file hoặc thư mục | Search files and folders by name" spellcheck="false" autocomplete="off" aria-label="Ô tìm kiếm | Search box">
+        <output id="count" aria-live="polite"></output>
+        <button id="clear" title="Xoá chữ đã gõ (Esc) | Clear text (Esc)" hidden><svg class="i"><use href="#i-x"/></svg></button>
+      </label>
+      <div id="views" class="grp glass bend" role="radiogroup" aria-label="Kiểu xem | View">
+        <button data-v="details" title="Chi tiết | Details"><svg class="i"><use href="#i-details"/></svg></button>
+        <button data-v="small" title="Biểu tượng nhỏ | Small icons"><svg class="i"><use href="#i-small"/></svg></button>
+        <button data-v="medium" title="Biểu tượng vừa | Medium icons"><svg class="i"><use href="#i-medium"/></svg></button>
+        <button data-v="large" title="Biểu tượng lớn | Large icons"><svg class="i"><use href="#i-large"/></svg></button>
+      </div>
+      <div class="grp glass bend">
+        <button id="sort" title="Sắp xếp | Sort"><svg class="i"><use href="#i-sort"/></svg><span></span></button>
+        <button id="filter" title="Lọc kết quả | Filter results"><svg class="i"><use href="#i-filter"/></svg><span></span></button>
+      </div>
+      <div class="grp glass bend">
+        <button id="toggle" title="Bật hoặc tắt khung xem trước (Ctrl+P) | Show or hide the preview (Ctrl+P)"><svg class="i"><use href="#i-pane"/></svg></button>
+        <button id="more" title="Tuỳ chọn | Options"><svg class="i"><use href="#i-more"/></svg></button>
+      </div>
+    </header>
+  </section>
+
+  <aside id="side" class="glass" aria-label="Thanh bên | Sidebar">
+    <div class="handle"></div>
+    <nav id="kinds" role="radiogroup" aria-label="Loại file | File type"></nav>
+    <h2 id="places"></h2>
+    <div id="drives"></div>
+  </aside>
 </div>
-<div id="veil"></div>
+
+<div id="lights">
+  <button data-op="close" title="Đóng (vẫn chạy ngầm) | Close (keeps running in the background)"><svg viewBox="0 0 12 12"><path d="m3.700 3.700 4.600 4.600m0-4.600L3.700 8.300"/></svg></button>
+  <button data-op="min" title="Thu nhỏ | Minimize"><svg viewBox="0 0 12 12"><path d="M3 6h6"/></svg></button>
+  <button data-op="max" title="Phóng to | Maximize"><svg viewBox="0 0 12 12"><path d="M6 3v6M3 6h6"/></svg></button>
+</div>
+<div id="grip-top"></div>
 <div id="float"></div>
 <div id="tip" role="tooltip"></div>
 <script type="module" src="/app.js"></script>

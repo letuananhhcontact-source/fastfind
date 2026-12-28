@@ -1,4 +1,4 @@
-import { $, $$, el, icon, animate, calm, setCalm, Drop, segment, float, closeFloat, floating } from '/water.js';
+import { $, $$, el, icon, animate, calm, setCalm, SOFT, Thumb, segment, glaze, float, closeFloat, floating } from '/water.js';
 import * as preview from '/preview.js';
 import { L, en } from '/lang.js';
 
@@ -71,7 +71,7 @@ const SIZES = [[L('Trống', 'Empty'), 0, 0], [L('Dưới 100 KB', 'Under 100 KB
 const DATES = [[L('Hôm nay', 'Today'), 0], [L('7 ngày qua', 'Last 7 days'), 6], [L('30 ngày qua', 'Last 30 days'), 29], [L('3 tháng qua', 'Last 3 months'), 90], [L('12 tháng qua', 'Last 12 months'), 364], [L('Cũ hơn 12 tháng', 'Older than 12 months'), -364]];
 
 // ---------- Trạng thái ----------
-const pref = Object.assign({ view: 'details', sort: 'relevance', asc: true, pane: 0.46, show: true, hover: true, motion: true }, boot.prefs);
+const pref = Object.assign({ view: 'details', sort: 'relevance', asc: true, pane: 0.42, show: true, side: true, hover: true, motion: true }, boot.prefs);
 setCalm(!pref.motion);
 const st = {
   text: '', scope: null, kind: 'all', exts: new Set(), sizes: new Set(), modified: null, created: null, roots: new Set(),
@@ -111,42 +111,50 @@ function mark(name) {
 }
 
 // ---------- Danh sách kết quả ----------
-const view = $('#view'), items = $('#items'), bar = $('#scroll'), thumb = $('#scroll i');
+const box = $('#list'), view = $('#view'), items = $('#items'), bar = $('#scroll'), thumb = $('#scroll i');
 const THUMB = new Set(('jpg jpeg jfif png gif webp bmp ico avif heic heif tif tiff cr2 cr3 nef arw dng raf rw2 orf psd psb ai eps cdr indd fig xd sketch ' +
   'pdf mp4 mov mkv avi wmv webm m4v 3gp docx xlsx pptx svg').split(' '));
 /** Ở kiểu xem chi tiết, chỉ ảnh và video mới nhận ra được qua hình bé xíu; tài liệu thì để biểu tượng. */
 const PAPERY = /^(pdf|docx|xlsx|pptx|avi|wmv|3gp)$/;
 const iconUrl = new Map();
 const px = n => Math.round(n * Math.max(1, devicePixelRatio));
+/** Đặt đúng vào điểm ảnh thật để chữ luôn nét khi cuộn. */
+const snap = n => Math.round(n * devicePixelRatio) / devicePixelRatio;
+const go2 = (x, y) => `translate(${x}px,${y}px)`;
 
 const list = {
-  rows: new Map(), els: new Map(), asked: new Set(),
+  rows: new Map(), els: new Map(), spare: [], asked: new Set(),
   pos: 0, target: 0, origin: 0, first: 0, last: -1,
   cur: -1, anchor: 0, sel: new Set(), curPath: null,
-  drop: new Drop(view, { radius: 12, cls: 'pickd' }),
+  mark: new Thumb(items, 'pickd'),
 
   measure() {
     const W = view.clientWidth, v = pref.view;
     this.H = view.clientHeight;
-    const g = { details: [W - 16, 46, 1], small: [250, 30, 0], medium: [124, 128, 0], large: [196, 216, 0] }[v];
-    if (v === 'details') this.g = { cols: 1, w: g[0], h: g[1], x: 8 };
+    // Bên phải chừa chỗ cho thanh trượt, để nó không đè lên góc của dòng.
+    // Danh sách nằm dưới thanh công cụ, dòng đầu bắt đầu ngay sau thanh đó.
+    this.top = v === 'details' ? 88 : 60;
+    if (v === 'details') this.g = { cols: 1, w: W - 22, h: 44, x: 8 };
     else {
-      const cols = Math.max(1, Math.floor((W - 20) / g[0]));
-      this.g = { cols, w: Math.floor((W - 20) / cols), h: g[1], x: 8 };
+      const [w, h] = { small: [250, 30], medium: [124, 128], large: [196, 216] }[v], cols = Math.max(1, Math.floor((W - 22) / w));
+      this.g = { cols, w: Math.floor((W - 22) / cols), h, x: 8 };
     }
-    this.total = Math.ceil(st.count / this.g.cols) * this.g.h + 12;
+    const size = this.g.w + 'x' + this.g.h;
+    if (this.size !== size) { this.size = size; items.style.setProperty('--rw', this.g.w + 'px'); items.style.setProperty('--rh', this.g.h + 'px'); }
+    this.total = this.top + Math.ceil(st.count / this.g.cols) * this.g.h + 8;
     this.max = Math.max(0, this.total - this.H);
   },
   rect(i) {
     const g = this.g;
-    return { x: g.x + (i % g.cols) * g.w, y: 4 + Math.floor(i / g.cols) * g.h, w: g.w, h: g.h };
+    return { x: g.x + (i % g.cols) * g.w, y: this.top + Math.floor(i / g.cols) * g.h, w: g.w, h: g.h };
   },
-  pick(i) {
-    const r = this.rect(i), pad = pref.view === 'details' ? 1 : 2;
-    return { x: r.x + pad, y: r.y + pad - this.origin, w: r.w - pad * 2, h: r.h - pad * 2 };
+  point(instant) {
+    if (this.cur < 0) return this.mark.hide();
+    const r = this.rect(this.cur);
+    this.mark.to({ x: r.x, y: r.y - this.origin, w: r.w, h: r.h }, { instant, ms: 240 });
   },
 
-  /** Kết quả mới: phần tử còn lại chảy tới chỗ mới, phần tử thừa tan đi. */
+  /** Kết quả mới: dòng còn lại trượt tới chỗ mới, các dòng khác thay nội dung tại chỗ. */
   load(r, keep) {
     this.rows = new Map(r.rows.map((x, i) => [i, x]));
     this.asked = new Set([0]);
@@ -160,101 +168,95 @@ const list = {
   },
   /** Đổi gốc toạ độ mà mắt không nhận ra: mọi phần tử giữ nguyên chỗ trên màn hình. */
   rebase(pos) {
-    const d = this.pos - this.origin;
-    for (const e of this.els.values()) { e.y0 -= d; e.style.transform = `translate3d(${e.x0}px,${e.y0}px,0)`; }
-    for (const s of [this.drop.s.t, this.drop.s.b]) { s.x -= d; s.to -= d; }
-    this.drop.offset = 0;
+    pos = snap(pos);
+    const d = pos - this.origin - (pos - this.pos);
+    for (const e of this.els.values()) { e.y0 -= d; e.style.transform = go2(e.x0, e.y0); }
     this.pos = this.target = this.origin = pos;
+    this.shifted = true;
     items.style.transform = '';
-    items.offsetWidth;
   },
   /** Chuyển kiểu xem, giữ nguyên file đang nhìn. */
-  relayout(flow = true) {
+  relayout() {
     const g0 = this.g, keep = this.cur >= 0 && this.cur >= this.first && this.cur <= this.last ? this.cur : Math.ceil(this.pos / g0.h) * g0.cols;
     const off = this.rect(keep).y - this.pos;
     this.measure();
     const r = this.rect(keep);
-    this.rebase(this.pos < 5 ? 0 : Math.max(0, Math.min(this.max, r.y - Math.min(off, this.H - r.h))));
-    this.render(flow);
+    this.rebase(this.pos < 5 ? 0 : Math.max(0, Math.min(this.max, r.y - Math.max(this.top, Math.min(off, this.H - r.h)))));
+    this.render();
+    if (!calm.matches) view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' });
   },
 
   render(flow) {
-    const g = this.g, over = flow ? 1 : 3;
-    let a = Math.max(0, (Math.floor((this.pos - 4) / g.h) - over) * g.cols);
-    let b = Math.min(st.count - 1, (Math.ceil((this.pos + this.H) / g.h) + over) * g.cols - 1);
+    const g = this.g, over = 4;
+    const a = Math.max(0, (Math.floor((this.pos - this.top) / g.h) - over) * g.cols);
+    const b = Math.min(st.count - 1, (Math.ceil((this.pos + this.H - this.top) / g.h) + over) * g.cols - 1);
     this.first = a; this.last = b;
-    const next = new Map(), born = [];
+    const next = new Map(), fresh = [];
     for (let i = a; i <= b; i++) {
-      const row = this.rows.get(i);
-      if (!row) { this.fetch(i); }
-      const key = row ? row.path : '#' + i;
-      let e = this.els.get(key);
-      if (e) this.els.delete(key);
-      else if (row && (e = this.els.get('#' + i))) { this.els.delete('#' + i); this.fill(e, row); }
-      else { e = this.make(row); born.push(e); }
-      next.set(key, e);
-      if (row) this.dress(e, row, flow);
-      const r = this.rect(i);
+      const row = this.rows.get(i), key = row ? row.path : '#' + i;
+      if (!row) this.fetch(i);
+      const e = this.els.get(key);
+      if (e) { this.els.delete(key); e.idx = i; next.set(key, e); } else fresh.push([i, row, key]);
+    }
+    // Dòng đã ra khỏi màn hình được dùng lại cho dòng mới, không phải tạo thêm phần tử.
+    for (const e of this.els.values()) this.spare.push(e);
+    const move = flow && !calm.matches && fresh.length < next.size;
+    for (const [i, row, key] of fresh) {
+      const e = this.spare.pop() || this.make();
+      this.fill(e, row);
       e.idx = i;
-      e.place = [r.x, r.y - this.origin, r.w, r.h];
+      e.x0 = null;
+      if (e.off) { e.off = false; e.style.display = ''; }
+      next.set(key, e);
     }
-    const flowing = flow && !calm.matches;
-    if (flowing) {
-      for (const e of born) { const [x, y, w, h] = e.place; e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.transform = `translate3d(${x}px,${y + 10}px,0) scale(.94)`; e.classList.add('born'); }
-      items.offsetWidth;
-      items.classList.add('flow');
-      clearTimeout(this.flowTimer);
-      this.flowTimer = setTimeout(() => items.classList.remove('flow'), 560);
-    }
-    for (const [, e] of this.els) {
-      if (flowing) {
-        e.classList.add('gone');
-        e.style.transform += ' scale(.94)';
-        setTimeout(() => e.remove(), 200);
-      } else e.remove();
-    }
+    for (const e of this.spare) if (!e.off) { e.off = true; e.style.display = 'none'; }
+    while (this.spare.length > 60) this.spare.pop().remove();
     this.els = next;
-    let n = 0;
+    const seen = preview.seen(), many = this.sel.size > 1;
     for (const e of next.values()) {
-      const [x, y, w, h] = e.place;
-      e.x0 = x; e.y0 = y;
-      e.style.transform = `translate3d(${x}px,${y}px,0)`;
-      e.style.width = w + 'px'; e.style.height = h + 'px';
-      e.style.transitionDelay = flowing ? Math.min(n++ * 7, 110) + 'ms' : '';
-      e.classList.remove('born');
-      e.classList.toggle('on', this.sel.has(e.idx) && this.sel.size > 1);
-      e.classList.toggle('cur', e.idx === this.cur);
-      e.classList.toggle('peek', e.idx !== this.cur && pref.show && e.path === preview.seen());
-      e.setAttribute('aria-selected', this.sel.has(e.idx) || e.idx === this.cur);
+      const r = this.rect(e.idx), x = r.x, y = r.y - this.origin, row = this.rows.get(e.idx);
+      if (row) this.dress(e, row);
+      if (e.x0 !== x || e.y0 !== y) {
+        if (move) e.animate(e.x0 === null ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: go2(e.x0, e.y0) }, { transform: go2(x, y) }], { duration: e.x0 === null ? 140 : 260, easing: SOFT });
+        e.x0 = x; e.y0 = y;
+        e.style.transform = go2(x, y);
+      }
+      this.paint(e, seen, many);
     }
-    items.style.transform = `translate3d(0,${this.origin - this.pos}px,0)`;
-    if (this.cur >= 0) {
-      const p = this.pick(this.cur), far = Math.abs(p.y + this.origin - this.pos - this.H / 2) > this.H * 1.6;
-      if (flow || !this.drop.on) this.drop.to(p, { instant: far });
-    } else this.drop.hide();
-    this.drop.shift(this.origin - this.pos);
+    items.style.transform = go2(0, this.origin - this.pos);
+    this.point(!flow || this.shifted);
+    this.shifted = false;
     this.scrollbar();
   },
-  make(row) {
+  /** Trạng thái chọn của một dòng; chỉ ghi khi có thay đổi. */
+  paint(e, seen = preview.seen(), many = this.sel.size > 1) {
+    const cur = e.idx === this.cur, on = many && this.sel.has(e.idx), peek = !cur && pref.show && e.path === seen, k = cur + 2 * on + 4 * peek;
+    if (e.look === k) return;
+    e.look = k;
+    e.classList.toggle('cur', cur); e.classList.toggle('on', on); e.classList.toggle('peek', peek);
+    e.setAttribute('aria-selected', cur || on);
+  },
+  make() {
     const e = el('div', { class: 'it', role: 'option' },
       el('span', { class: 'ic' }, el('img', { alt: '', draggable: false, decoding: 'async' })),
       el('span', { class: 'tx' }, el('span', { class: 'nm' }), el('span', { class: 'pt' })),
       el('span', { class: 'c c1' }), el('span', { class: 'c c2' }), el('span', { class: 'c c3' }), el('span', { class: 'c c4' }));
     items.append(e);
-    if (row) this.fill(e, row); else e.classList.add('wait');
     return e;
   },
   fill(e, row) {
-    e.classList.remove('wait');
-    e.path = row.path;
-    e.art = null;
-    const c = e.children;
-    c[1].lastChild.textContent = parentOf(row.path);
-    c[2].textContent = when(row.mtime);
-    c[3].textContent = when(row.ctime);
-    c[4].textContent = typeOf(row);
-    c[5].textContent = row.dir ? '' : bytes(row.size);
-    e.classList.toggle('dir', row.dir);
+    const c = e.children, img = e.firstChild.firstChild;
+    e.path = row?.path;
+    e.art = e.mk = null;
+    e.classList.toggle('blank', !row);
+    img.onerror = null;
+    img.removeAttribute('src');
+    if (!row) c[1].firstChild.textContent = '';
+    c[1].lastChild.textContent = row ? parentOf(row.path) : '';
+    c[2].textContent = row ? when(row.mtime) : '';
+    c[3].textContent = row ? when(row.ctime) : '';
+    c[4].textContent = row ? typeOf(row) : '';
+    c[5].textContent = row && !row.dir ? bytes(row.size) : '';
   },
   dress(e, row) {
     const mk = st.terms.join('|');
@@ -279,7 +281,7 @@ const list = {
     t.onload = () => { if (same()) { img.onerror = null; img.src = t.src; e.firstChild.classList.add('photo'); } };
     t.onerror = () => same() && asIcon();
     t.src = x === 'svg' && row.size < 400000 ? url('raw', { p: row.path }) : url('thumb', { p: row.path, w, t: row.mtime });
-    if (!img.src) asIcon();
+    if (!img.getAttribute('src')) asIcon();
   },
   async fetch(i) {
     const from = Math.floor(i / 100) * 100, seq = st.seq;
@@ -309,36 +311,41 @@ const list = {
     this.gliding = true;
     animate(dt => {
       const d = this.target - this.pos;
-      this.pos = Math.abs(d) < .5 ? this.target : this.pos + d * (1 - Math.exp(-dt / .058));
+      const done = Math.abs(d) < .8;
+      this.real = done ? this.target : (Math.abs((this.real ?? this.pos) - this.pos) < 1 ? this.real ?? this.pos : this.pos) + d * (1 - Math.exp(-dt / .058));
+      this.pos = this.real;
       this.scrolled();
-      return this.gliding = this.pos !== this.target;
+      return this.gliding = !done;
     });
   },
   scrolled() {
-    if (Math.abs(this.pos - this.origin) > 60000) this.rebase(this.pos);
-    const g = this.g, a = (Math.floor((this.pos - 4) / g.h)) * g.cols, b = Math.ceil((this.pos + this.H) / g.h) * g.cols - 1;
+    this.pos = snap(this.pos);
+    if (Math.abs(this.pos - this.origin) > 60000) this.rebase2();
+    const g = this.g, a = Math.floor((this.pos - this.top) / g.h) * g.cols, b = Math.ceil((this.pos + this.H - this.top) / g.h) * g.cols - 1;
     if (a < this.first || (b > this.last && this.last < st.count - 1) || !this.els.size) return this.render();
-    items.style.transform = `translate3d(0,${this.origin - this.pos}px,0)`;
-    this.drop.shift(this.origin - this.pos);
+    items.style.transform = go2(0, this.origin - this.pos);
     this.scrollbar();
   },
+  /** Cuộn rất xa thì dời gốc toạ độ, giữ nguyên đích đang cuộn tới. */
+  rebase2() { const t = this.target; this.rebase(this.pos); this.target = t; this.point(true); },
   scrollbar() {
     const on = this.max > 4;
     bar.hidden = !on;
     if (!on) return;
-    const h = Math.max(38, this.H * this.H / this.total), y = (this.H - h - 8) * (this.pos / this.max) + 4;
-    thumb.style.height = h + 'px';
+    const H = this.H - this.top - 3, h = Math.max(36, H * this.H / this.total), y = (H - h) * (this.pos / this.max);
+    if (this.barH !== h) { this.barH = h; thumb.style.height = h + 'px'; }
     thumb.style.transform = `translateY(${y}px)`;
   },
   ensure(i) {
     const r = this.rect(i);
-    if (r.y - 4 < this.target) this.scrollTo(r.y - 4);
-    else if (r.y + r.h + 6 > this.target + this.H) this.scrollTo(r.y + r.h + 6 - this.H);
+    if (r.y - this.top < this.target) this.scrollTo(r.y - this.top);
+    else if (r.y + r.h + 8 > this.target + this.H) this.scrollTo(r.y + r.h + 8 - this.H);
   },
 
   // ----- chọn -----
-  async go(i, { shift, ctrl, quiet } = {}) {
+  async go(i, { shift, ctrl, quiet, hold } = {}) {
     if (!st.count) return;
+    this.waiting = null;
     i = Math.max(0, Math.min(st.count - 1, i));
     if (shift) {
       const [a, b] = [Math.min(this.anchor, i), Math.max(this.anchor, i)];
@@ -352,20 +359,18 @@ const list = {
     const from = this.cur;
     this.cur = i;
     if (!quiet) this.ensure(i);
-    for (const e of this.els.values()) {
-      e.classList.toggle('on', this.sel.has(e.idx) && this.sel.size > 1);
-      e.classList.toggle('cur', e.idx === i);
-      e.setAttribute('aria-selected', this.sel.has(e.idx));
-    }
-    const p = this.pick(i), far = from < 0 || Math.abs(this.rect(from).y - this.rect(i).y) > this.H * 1.4;
-    this.drop.to(p, { instant: far && from >= 0 });
-    this.drop.shift(this.origin - this.pos);
+    for (const e of this.els.values()) this.paint(e);
+    this.point(from < 0 || Math.abs(this.rect(from).y - this.rect(i).y) > this.H);
     const row = await this.row(i);
     if (this.cur !== i || !row) return;
     this.curPath = row.path;
     chosen();
-    preview.show(row, { from: this.screenRect(i) });
+    const open = () => { if (this.cur === i) preview.show(row, { from: this.screenRect(i) }); };
+    // Còn đang nhấn hoặc đang kéo thì chưa nạp nội dung, để máy dành sức cho việc kéo.
+    hold && (press || this.dragging) ? this.waiting = open : open();
   },
+  /** Nhả chuột hoặc kéo xong: giờ mới nạp nội dung file vừa chọn. */
+  settle() { const w = this.waiting; this.waiting = null; w?.(); },
   screenRect(i) {
     const v = view.getBoundingClientRect(), r = this.rect(i);
     return { x: v.left + r.x, y: v.top + r.y - this.pos, w: r.w, h: r.h };
@@ -374,28 +379,35 @@ const list = {
 };
 
 function chosen() {
-  const n = list.sel.size, box = $('#chosen');
+  const n = list.sel.size;
   let text = '';
   if (n > 1) {
     let sum = 0, all = true;
     for (const i of list.sel) { const r = list.rows.get(i); if (r) sum += r.size; else all = false; }
-    text = L(`Đang chọn ${num(n)} mục`, `${num(n)} selected`) + (all && sum ? L(', tổng ', ', ') + bytes(sum) : '');
+    text = L(`Đang chọn ${num(n)}`, `${num(n)} selected`) + (all && sum ? ', ' + bytes(sum) : '');
   }
-  if (box.textContent !== text) box.textContent = text;
+  tally(text);
+}
+/** Cuối ô tìm: số kết quả, hoặc số mục đang chọn. */
+let found = '';
+function tally(text) {
+  const o = $('#count'), t = text || found;
+  if (o.textContent !== t) o.textContent = t;
+  o.classList.toggle('picked', !!text);
 }
 
 /** Làm một việc với các mục đang chọn. */
-export function act(op, paths) {
+export function act(op, paths, more) {
   if (paths) return ipc(op, { paths });
   const rows = list.picked();
   if (!rows.length) return;
-  ipc(op, { seq: st.seq, rows });
+  ipc(op, { seq: st.seq, rows, ...more });
   if (op === 'copy' || op === 'copypath') note(op === 'copy' ? (rows.length > 1 ? L(`Đã sao chép ${rows.length} mục`, `Copied ${rows.length} items`) : L('Đã sao chép file', 'File copied')) : L('Đã sao chép đường dẫn', 'Path copied'));
 }
 let noteTimer;
 export function note(t) {
   let n = $('#note');
-  if (!n) document.body.append(n = el('div', { id: 'note', class: 'glass deep', role: 'status' }));
+  if (!n) document.body.append(n = el('div', { id: 'note', class: 'glass', role: 'status' }));
   n.textContent = t;
   n.offsetWidth;
   n.classList.add('on');
@@ -452,9 +464,9 @@ export async function search({ keep = false } = {}) {
   }
 }
 function count(r) {
-  const o = $('#count');
-  o.replaceChildren(...(r.recent ? [el('b', {}, num(r.count)), L(' file làm việc gần đây', ' recent files')] : [el('b', {}, num(r.count)), L(' kết quả', r.count === 1 ? ' result' : ' results')]));
-  o.dataset.tip = L('Tìm trong ', 'Found in ') + (r.ms < 1 ? L('chưa tới 1', 'under 1') : Math.round(r.ms)) + ' ms';
+  found = num(r.count) + (r.recent ? L(' file gần đây', ' recent files') : L(' kết quả', r.count === 1 ? ' result' : ' results'));
+  chosen();
+  $('#count').dataset.tip = L('Tìm trong ', 'Found in ') + (r.ms < 1 ? L('chưa tới 1', 'under 1') : Math.round(r.ms)) + ' ms';
 }
 const filtered = () => st.exts.size + st.sizes.size + !!st.modified + !!st.created;
 function empty() {
@@ -466,7 +478,7 @@ function empty() {
   if (scan.length) kids.push(el('p', {}, L(`Đang đọc danh sách file trên ${scan.join(', ')}. Kết quả sẽ tự hiện thêm.`, `Reading the file list on ${scan.join(', ')}. More results will appear on their own.`)));
   else if (st.text) kids.push(el('p', {}, L('Thử gõ ít chữ hơn. Không cần gõ dấu và không cần đúng thứ tự.', 'Try fewer words. Accents and word order do not matter.')));
   if (filtered() || st.kind !== 'all' || st.roots.size || st.scope)
-    kids.push(el('button', { class: 'pill glass', onclick: clearFilters }, L('Bỏ hết bộ lọc', 'Clear all filters')));
+    kids.push(el('button', { class: 'pill', onclick: clearFilters }, L('Bỏ hết bộ lọc', 'Clear all filters')));
   e.replaceChildren(...kids);
 }
 function clearFilters() {
@@ -497,8 +509,9 @@ q.addEventListener('input', () => {
 $('#clear').onclick = e => { e.preventDefault(); q.value = st.text = ''; $('#clear').hidden = true; q.focus(); search(); };
 
 // ---------- Loại file ----------
-const kindBox = $('#kinds .seg'), kindSeg = segment(kindBox, 13);
-for (const [k, name] of KINDS) kindBox.append(el('button', { 'data-k': k, onclick: () => setKind(k) }, name));
+const kindBox = $('#kinds'), kindSeg = segment(kindBox), KINDICON = { all: 'all', dir: 'folder', doc: 'doc', img: 'large', art: 'art', vid: 'vid', aud: 'aud', zip: 'zip', app: 'app' };
+for (const [k, name] of KINDS) kindBox.append(el('button', { 'data-k': k, onclick: () => setKind(k) }, icon(KINDICON[k]), name));
+$('#places').textContent = L('Tìm trong', 'Search in');
 function setKind(k, quiet) {
   st.kind = k;
   st.exts.clear();
@@ -507,11 +520,11 @@ function setKind(k, quiet) {
 }
 
 // ---------- Kiểu xem ----------
-const viewSeg = segment($('#views'), 10), VIEWS = ['details', 'small', 'medium', 'large'];
+const viewSeg = segment($('#views')), VIEWS = ['details', 'small', 'medium', 'large'];
 function setView(v, first) {
   pref.view = v;
   viewSeg.pick($(`[data-v=${v}]`), first);
-  document.body.dataset.view = v;
+  box.dataset.view = v;
   if (first) return;
   savePrefs();
   list.relayout();
@@ -630,8 +643,8 @@ function drivesBar() {
   for (const d of st.drives) {
     let b = old.get(d.root);
     if (!b) {
-      b = el('button', { class: 'dv glass', 'data-r': d.root, onclick: () => { st.roots.has(d.root) ? st.roots.delete(d.root) : st.roots.add(d.root); refreshFilters(); } },
-        el('span', { class: 'wave' }), el('b'), el('span', { class: 'dl' }), el('span', { class: 'dn' }));
+      b = el('button', { class: 'dv', 'data-r': d.root, onclick: () => { st.roots.has(d.root) ? st.roots.delete(d.root) : st.roots.add(d.root); refreshFilters(); } },
+        icon(d.network ? 'net' : 'disk'), el('b'), el('span', { class: 'dl' }), el('span', { class: 'dn' }));
       drives.insertBefore(b, $('#place'));
     }
     old.delete(d.root);
@@ -649,7 +662,7 @@ function drivesBar() {
   }
   for (const d of old.values()) d.remove();
 }
-drives.append(el('button', { id: 'place', class: 'dv glass add', title: L('Thêm thư mục mạng để tìm, ví dụ \\\\maychu\\thumuc', 'Add a network folder to search, for example \\\\server\\share'), onclick: e => {
+drives.append(el('button', { id: 'place', class: 'dv add', title: L('Thêm thư mục mạng để tìm, ví dụ \\\\maychu\\thumuc', 'Add a network folder to search, for example \\\\server\\share'), onclick: e => {
   const i = el('input', { type: 'text', placeholder: L('\\\\maychu\\thumuc', '\\\\server\\share'), spellcheck: false, 'aria-label': L('Đường dẫn thư mục mạng', 'Network folder path') });
   const f = el('form', { class: 'ask', onsubmit: ev => { ev.preventDefault(); if (i.value.trim()) { ipc('place', { path: i.value.trim() }); closeFloat(); note(L('Đang đọc ', 'Reading ') + i.value.trim()); setTimeout(poll, 400); } } },
     el('p', {}, L('Dán đường dẫn một thư mục trên máy chủ hoặc máy khác. Ổ mạng đã gắn chữ cái (như Z:) thì tự có sẵn.', 'Paste the path of a folder on a server or another PC. Network drives with a letter (like Z:) are already included.')), i, el('button', { class: 'pill main' }, L('Thêm', 'Add')));
@@ -681,22 +694,73 @@ let touched = 0;
 for (const t of ['keydown', 'pointerdown', 'wheel']) addEventListener(t, () => { touched = performance.now(); }, { capture: true, passive: true });
 
 // ---------- Chuột trong danh sách ----------
-const at = e => { const i = e.target.closest?.('.it'); return i && !i.classList.contains('gone') ? i.idx : -1; };
+const at = e => e.target.closest?.('.it')?.idx ?? -1;
 let press = null, dwell;
+/** Ảnh nhỏ đi theo con trỏ khi kéo ra ngoài: hình của file, thêm số lượng khi kéo nhiều. Con trỏ nằm ở điểm (x, y). */
+function ghost({ i, pic }) {
+  const ic = list.els.get(list.rows.get(i)?.path)?.firstChild, own = ic?.firstChild, ready = m => m?.complete && m.naturalWidth;
+  const img = ready(pic) ? pic : ready(own) ? own : null, photo = !img || img === pic || ic.classList.contains('photo');
+  const k = Math.max(1, devicePixelRatio), n = list.sel.size, room = 176, max = photo ? 116 : 64;
+  // Chưa có hình nào kịp tải thì là một tờ giấy trắng.
+  const iw = img?.naturalWidth ?? 52, ih = img?.naturalHeight ?? 66, s = Math.min(max / iw, max / ih, 1.6 / k), w = iw * s, h = ih * s;
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  c.width = c.height = Math.round(room * k);
+  g.scale(k, k);
+  g.translate(room / 2, room / 2);
+  g.imageSmoothingQuality = 'high';
+  for (const [turn, alpha] of [[.11, .5], [-.07, .7], [0, .94]].slice(3 - Math.min(3, n))) {
+    g.save();
+    g.rotate(turn);
+    g.globalAlpha = alpha;
+    if (photo) {
+      g.beginPath();
+      g.roundRect(-w / 2, -h / 2, w, h, 9);
+      g.save();
+      g.shadowColor = 'rgb(0 0 0/.35)'; g.shadowBlur = 12 * k; g.shadowOffsetY = 4 * k;
+      g.fillStyle = '#fff'; g.fill();
+      g.restore();
+      g.clip();
+    }
+    if (img) g.drawImage(img, -w / 2, -h / 2, w, h);
+    g.restore();
+  }
+  if (n > 1) {
+    g.font = `600 12.5px ${getComputedStyle(document.body).fontFamily}`;
+    const t = num(n), tw = Math.max(22, g.measureText(t).width + 13), x = Math.min(w / 2, room / 2 - tw / 2 - 2), y = -h / 2;
+    g.beginPath();
+    g.roundRect(x - tw / 2, y - 11, tw, 22, 11);
+    g.fillStyle = '#0a6cf0'; g.fill();
+    g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t, x, y + .5);
+  }
+  return { png: c.toDataURL(), x: Math.round(room / 2 * k), y: Math.round((room / 2 + h / 2 - 10) * k) };
+}
 view.addEventListener('pointerdown', e => {
   if (bar.contains(e.target)) return;
   const i = at(e);
   if (i < 0) { if (e.button === 0) { list.sel.clear(); chosen(); list.render(); } return; }
   if (e.button === 0) {
     press = { i, x: e.clientX, y: e.clientY, late: list.sel.has(i) && list.sel.size > 1 && !e.ctrlKey && !e.shiftKey };
-    if (!press.late) list.go(i, { shift: e.shiftKey, ctrl: e.ctrlKey });
+    if (!press.late) list.go(i, { shift: e.shiftKey, ctrl: e.ctrlKey, hold: true });
+    // Hình đủ nét để kéo; khung xem trước cũng dùng lại đúng hình này.
+    const row = list.rows.get(i);
+    if (row && row.size < 3e7 && THUMB.has(extOf(row)) && extOf(row) !== 'svg') {
+      press.pic = new Image();
+      press.pic.src = url('thumb', { p: row.path, w: Math.round(176 * Math.max(1, devicePixelRatio)), t: row.mtime });
+    }
   } else if (e.button === 2 && !(list.sel.has(i) && list.sel.size > 1)) list.go(i);
 });
 addEventListener('pointermove', e => {
   if (!press || !(e.buttons & 1)) return;
-  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) { press = null; list.dragging = true; act('drag'); }
+  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 6) return;
+  const p = press;
+  press = null;
+  list.dragging = true;
+  clearTimeout(dwell);
+  act('drag', null, { ghost: ghost(p) });
 });
-addEventListener('pointerup', () => { if (press?.late) list.go(press.i); press = null; });
+addEventListener('pointerup', () => { const p = press; press = null; p?.late ? list.go(p.i) : list.settle(); });
 view.addEventListener('dblclick', e => { if (at(e) >= 0) act('open'); });
 view.addEventListener('contextmenu', e => { const i = at(e); if (i >= 0) menu(e.clientX, e.clientY, i); });
 view.addEventListener('pointerover', e => {
@@ -734,7 +798,7 @@ bar.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   const h = thumb.offsetHeight, top = bar.getBoundingClientRect().top;
   const grab = e.target === thumb ? e.clientY - thumb.getBoundingClientRect().top : h / 2;
-  const move = v => list.scrollTo((v.clientY - top - grab - 4) / (list.H - h - 8) * list.max, false);
+  const move = v => list.scrollTo((v.clientY - top - grab) / (bar.clientHeight - h) * list.max, false);
   bar.setPointerCapture(e.pointerId);
   bar.classList.add('held');
   if (e.target !== thumb) move(e);
@@ -778,7 +842,7 @@ $('#more').onclick = () => {
     el('hr'),
     el('button', { onclick: () => { closeFloat(); ipc('rescan'); note(L('Đang quét lại các ổ', 'Rescanning drives')); } }, icon('check'), el('span', {}, L('Quét lại các ổ', 'Rescan drives')), el('kbd', {}, 'F5')),
     el('hr'),
-    el('dl', { class: 'keys' }, ...[[L('Mở nhanh từ mọi nơi', 'Open from anywhere'), boot.hotkey], [L('Xem toàn màn hình', 'Full screen preview'), L('Phím cách', 'Space')], [L('Phóng to nội dung', 'Zoom the preview'), L('Ctrl+lăn chuột', 'Ctrl+scroll')], [L('Dời nội dung', 'Pan the preview'), L('Kéo chuột, Alt+mũi tên', 'Drag, Alt+arrows')], [L('Đổi cỡ biểu tượng', 'Change icon size'), L('Ctrl+lăn trên danh sách', 'Ctrl+scroll on the list')], [L('Bật/tắt xem trước', 'Toggle preview'), 'Ctrl+P'], [L('Về ô tìm kiếm', 'Go to search box'), 'Ctrl+F']]
+    el('dl', { class: 'keys' }, ...[[L('Mở nhanh từ mọi nơi', 'Open from anywhere'), boot.hotkey], [L('Xem toàn màn hình', 'Full screen preview'), L('Phím cách', 'Space')], [L('Phóng to nội dung', 'Zoom the preview'), L('Ctrl+lăn chuột', 'Ctrl+scroll')], [L('Dời nội dung', 'Pan the preview'), L('Kéo chuột, Alt+mũi tên', 'Drag, Alt+arrows')], [L('Đổi cỡ biểu tượng', 'Change icon size'), L('Ctrl+lăn trên danh sách', 'Ctrl+scroll on the list')], [L('Bật/tắt xem trước', 'Toggle preview'), 'Ctrl+P'], [L('Bật/tắt thanh bên', 'Toggle sidebar'), 'Ctrl+B'], [L('Về ô tìm kiếm', 'Go to search box'), 'Ctrl+F']]
       .filter(k => k[1]).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, el('kbd', {}, b))])),
     el('hr'),
     el('button', { onclick: () => ipc('quit') }, icon('check'), el('span', {}, L('Thoát hẳn', 'Quit'))));
@@ -793,11 +857,47 @@ function layoutPane() {
   body.classList.toggle('solo', !pref.show);
   $('#toggle').classList.toggle('sel', pref.show);
 }
+let closing;
 $('#toggle').onclick = () => {
-  setPref('show', !pref.show);
-  layoutPane();
-  if (pref.show && list.cur >= 0) list.go(list.cur, { quiet: true });
+  const p = $('#pane'), on = !pref.show, far = Math.min(90, p.offsetWidth || 90);
+  setPref('show', on);
+  closing?.cancel();
+  closing = null;
+  if (on || calm.matches) {
+    layoutPane();
+    if (on && list.cur >= 0) list.go(list.cur, { quiet: true });
+    if (on && !calm.matches) p.animate([{ transform: `translateX(${far}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: SOFT });
+    return;
+  }
+  // Trượt ra xong mới bỏ khỏi bố cục, nên danh sách chỉ phải xếp lại một lần.
+  $('#toggle').classList.remove('sel');
+  closing = p.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${far}px)`, opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
+  closing.onfinish = () => { layoutPane(); closing?.cancel(); closing = null; };
 };
+
+// ---------- Thanh bên ----------
+const side = $('#side'), narrow = matchMedia('(width < 1000px)');
+let peek = false;
+const sideOn = () => narrow.matches ? peek : pref.side;
+function layoutSide() {
+  document.body.classList.toggle('noside', narrow.matches || !pref.side);
+  document.body.classList.toggle('peek', narrow.matches && peek);
+}
+function toggleSide() {
+  const was = sideOn(), over = narrow.matches;
+  if (over) peek = !peek; else setPref('side', !pref.side);
+  const slide = [{ transform: 'translateX(-216px)' }, { transform: 'none' }];
+  if (calm.matches) return layoutSide();
+  if (was && over) { side.animate(slide.reverse(), { duration: 180, easing: 'ease-in' }).onfinish = layoutSide; return; }
+  layoutSide();
+  if (!was) side.animate(slide, { duration: 300, easing: SOFT });
+  else side.animate([{ transform: 'none', visibility: 'visible' }, { transform: 'translateX(-216px)', visibility: 'visible' }], { duration: 300, easing: SOFT });
+  if (!over) $('#main').animate([{ transform: `translateX(${was ? 220 : -220}px)` }, { transform: 'none' }], { duration: 300, easing: SOFT });
+}
+$('#sidebtn').onclick = toggleSide;
+narrow.addEventListener('change', () => { peek = false; layoutSide(); });
+addEventListener('pointerdown', e => { if (peek && !e.target.closest('#side, #sidebtn, #lights, #float')) toggleSide(); }, true);
+
 $('#split').addEventListener('pointerdown', e => {
   const s = e.currentTarget, r = body.getBoundingClientRect();
   s.setPointerCapture(e.pointerId);
@@ -808,12 +908,9 @@ $('#split').addEventListener('pointerdown', e => {
 let sizeTimer;
 new ResizeObserver(() => {
   if (!list.g) return;
-  // Đang chuyển độ rộng thì chỉ xếp lại, xong mới cho chảy.
-  const cols = list.g.cols;
   list.measure();
-  if (list.g.cols !== cols) { list.render(true); } else list.render();
-  if (list.cur >= 0) list.drop.to(list.pick(list.cur), { instant: true });
-  if (list.pos > list.max) list.scrollTo(list.max, false);
+  if (list.pos > list.max) { list.pos = list.target = list.max; }
+  list.render();
   clearTimeout(sizeTimer);
   sizeTimer = setTimeout(preview.resized, 160);
 }).observe(view);
@@ -829,7 +926,9 @@ addEventListener('keydown', e => {
     if (st.scope) return setScope(null);
     return ipc('close');
   }
+  if (e.altKey && k === 'F4') { e.preventDefault(); return ipc('close'); }
   if (floating()) return;
+  if (ctrl && k.toLowerCase() === 'b') { e.preventDefault(); return toggleSide(); }
   if (ctrl && k.toLowerCase() === 'p') { e.preventDefault(); return $('#toggle').click(); }
   if (ctrl && (k.toLowerCase() === 'f' || k.toLowerCase() === 'l')) { e.preventDefault(); q.focus(); return q.select(); }
   if (k === 'F5') { e.preventDefault(); ipc('rescan'); return note(L('Đang quét lại các ổ', 'Rescanning drives')); }
@@ -838,7 +937,7 @@ addEventListener('keydown', e => {
   if (ctrl && '+=-_0'.includes(k)) { e.preventDefault(); return preview.zoomKey({ '=': '+', _: '-' }[k] || k); }
   const way = e.altKey && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (way) { e.preventDefault(); return preview.pan(...way); }
-  const g = list.g, page = Math.max(1, Math.floor(list.H / g.h) - 1) * g.cols;
+  const g = list.g, page = Math.max(1, Math.floor((list.H - list.top) / g.h) - 1) * g.cols;
   const step = { ArrowDown: g.cols, ArrowUp: -g.cols, PageDown: page, PageUp: -page }[k] ?? (!inQ || preview.isFull() ? { ArrowLeft: -1, ArrowRight: 1, Home: -1e12, End: 1e12 }[k] : undefined);
   if (step && !e.altKey) { e.preventDefault(); return list.go((list.cur < 0 ? -1 : list.cur) + step, { shift: e.shiftKey }); }
   if (k === 'Enter') { e.preventDefault(); return act(e.altKey ? 'properties' : ctrl ? 'reveal' : 'open'); }
@@ -863,10 +962,12 @@ addEventListener('keydown', e => {
 q.addEventListener('keydown', e => { if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); preview.full(!preview.isFull()); } });
 
 // ---------- Cửa sổ ----------
-$('#caption').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ipc(b.dataset.op); });
+$('#lights').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ipc(b.dataset.op); });
 $('#grip-top').addEventListener('pointerdown', () => ipc('size'));
 addEventListener('contextmenu', e => { if (!/^(INPUT)$/.test(e.target.tagName)) e.preventDefault(); });
 addEventListener('dragstart', e => e.preventDefault());
+const idle = () => document.documentElement.classList.toggle('idle', !document.hasFocus());
+addEventListener('focus', idle); addEventListener('blur', idle);
 
 window.tn = {
   show(was) {
@@ -876,10 +977,10 @@ window.tn = {
     poll();
   },
   hide() { visible = false; closeFloat(); document.body.classList.add('asleep'); preview.pause(); },
-  dragged() { list.dragging = false; press = null; },
+  dragged() { list.dragging = false; press = null; list.settle(); },
   state({ max }) {
     document.body.classList.toggle('max', max);
-    $('[data-op=max] use').setAttribute('href', max ? '#i-restore' : '#i-max');
+    $('[data-op=max] path').setAttribute('d', max ? 'M3.500 6h5' : 'M6 3v6M3 6h6');
     $('[data-op=max]').dataset.tip = max ? L('Thu lại', 'Restore') : L('Phóng to', 'Maximize');
   },
   list, st
@@ -889,7 +990,9 @@ window.tn = {
 setView(pref.view, true);
 setKind('all', 'first');
 layoutPane();
+layoutSide();
 sortLabel();
+$$('.glass.bend').forEach(glaze);
 list.measure();
 preview.start($('#pane'));
 if (kept.text) { q.value = st.text = kept.text; $('#clear').hidden = false; }
